@@ -66,6 +66,7 @@ They count when the radio would begin by itself:
 | --- | --- | --- |
 | Before asking for a lost focus again | Counts | Counts |
 | Automatic start, and return after CarPlay music | Left to active music | Counts |
+| Return after an app on the phone that DiPlay's session does not show | Counts | Counts |
 
 - DiPlay keeps its own music track open, also without music.
   Active music is what tells whether such a track gives sound, so an open track alone does not hold a start back.
