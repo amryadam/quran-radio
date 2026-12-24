@@ -1,10 +1,10 @@
 # Engineering standards
 
-Posture, stack conventions, the Code Comments Standard, and automated checks for `quran-radio` (`generic`).
+Posture, stack conventions, the Code Comments Standard, and automated checks for Quran Radio, an Android app in Kotlin.
 
 ## Posture
 
-- Target the current stable toolchain for `generic`; avoid defending obsolete compatibility floors.
+- Target the current stable toolchain for Kotlin and Android; avoid defending obsolete compatibility floors.
 - Delete unused code rather than deprecating it, and migrate call sites directly instead of adding compatibility shims or fallback wrappers unless a task explicitly requires one.
 - Keep configuration explicit and validated at startup rather than reading ad hoc environment variables across modules.
 
