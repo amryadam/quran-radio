@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.quranradio.radio
+
+import app.quranradio.radio.FakeRadio.Companion.access
+import app.quranradio.radio.FakeRadio.Companion.noAccess
+import app.quranradio.radio.RadioAction.AbandonFocus
+import app.quranradio.radio.RadioAction.Connect
+import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.EndService
+import app.quranradio.radio.RadioAction.RequestFocus
+import app.quranradio.radio.StreamSource.OFFICIAL
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** One test for each row of the "After CarPlay music" table, and for each part of "quiet". */
+class YieldTest {
+    private val radio = FakeRadio()
+
+    private fun assertStillWaiting() {
+        assertEquals(Phase.YIELDED, radio.phase)
+        assertFalse(RequestFocus in radio.actions)
+    }
+
+    private fun assertEndedForCarPlay() {
+        assertEquals(Phase.GAVE_WAY, radio.phase)
+        assertEquals(EndReason.CARPLAY_MUSIC, radio.state.end)
+        assertTrue(EndService in radio.actions)
+        assertTrue(radio.timers.isEmpty())
+    }
+
+    @Test fun withTheSettingOffItEnds() {
+        radio.resumeAfterCarPlay = false
+        radio.playing()
+        radio.carPlayMusicStarts()
+        assertEndedForCarPlay()
+    }
+
+    @Test fun yieldingKeepsTheServiceAndGivesUpTheRest() {
+        radio.playing()
+        radio.carPlayMusicStarts()
+        assertTrue(radio.state.wanted)
+        assertEquals(Focus.NONE, radio.state.focus)
+        assertEquals(PlayerPhase.IDLE, radio.state.player)
+        assertFalse(EndService in radio.actions)
+        assertEquals(listOf(Disconnect, AbandonFocus), radio.done().takeLast(2))
+    }
+
+    @Test fun aLongWaitCostsNoTimer() {
+        radio.yielded()
+        radio.advance(3_600_000)
+        assertStillWaiting()
+        assertTrue(radio.timers.isEmpty())
+        assertTrue(radio.actions.isEmpty())
+    }
+
+    @Test fun itComesBackFiveSecondsAfterTheMusic() {
+        radio.yielded()
+        radio.advance(600_000)
+        radio.carPlayPauses()
+        radio.advance(4_999)
+        assertStillWaiting()
+        radio.advance(1)
+        assertEquals(listOf(RequestFocus, Connect(OFFICIAL)), radio.done())
+        assertEquals(radio.nowMs, radio.state.resumedAtMs)
+        radio.send(RadioEvent.PlayerReady)
+        assertEquals(Phase.PLAYING, radio.phase)
+    }
+
+    @Test fun itComesBackWhenDiPlaysSessionIsGone() {
+        radio.yielded()
+        radio.sessions(access())
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aNewSongWithinFiveSecondsStartsTheWaitAgain() {
+        radio.yielded()
+        radio.carPlayPauses()
+        radio.advance(4_000)
+        radio.sessions(access(carPlayPlaying = true))
+        assertFalse(Timer.QUIET in radio.timers)
+        radio.advance(180_000)
+        assertStillWaiting()
+        radio.carPlayPauses()
+        radio.advance(4_999)
+        assertStillWaiting()
+        radio.advance(1)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aFurtherChangeThatStaysQuietDoesNotRestartTheTimer() {
+        radio.yielded()
+        radio.carPlayPauses()
+        radio.advance(3_000)
+        radio.sessions(access())
+        radio.advance(2_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aCallOrSiriHoldsItBack() {
+        radio.yielded()
+        radio.carPlayPauses()
+        radio.advance(2_000)
+        radio.voice(call = true)
+        radio.advance(300_000)
+        assertStillWaiting()
+        radio.voice(call = false)
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aNavigationVoiceHoldsItBackUntilItIsIgnored() {
+        radio.yielded()
+        radio.voice(guidance = true)
+        radio.carPlayPauses()
+        radio.advance(29_999)
+        assertStillWaiting()
+        radio.advance(5_001)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aNavigationVoiceThatWasOpenBeforeYieldingIsIgnoredInTime() {
+        radio.playing()
+        radio.voice(guidance = true)
+        radio.carPlayMusicStarts()
+        radio.carPlayPauses()
+        radio.advance(27_000 + 5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun anotherAppHoldsItBack() {
+        radio.yielded()
+        radio.sessions(access(carPlayPresent = true, otherPlaying = true))
+        radio.advance(300_000)
+        assertStillWaiting()
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aCallSeenOnlyThroughTheAudioModeHoldsItBack() {
+        radio.yielded()
+        radio.inCall = true
+        radio.carPlayPauses()
+        radio.advance(300_000)
+        assertStillWaiting()
+        assertEquals(setOf(Timer.QUIET), radio.timers)
+        radio.inCall = false
+        radio.advance(5_000)
+        assertStillWaiting() // the first normal look only starts the five quiet seconds
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    /** An app without a media session, or CarPlay sound while DiPlay's session says "paused". */
+    @Test fun activeMusicThatNoSessionShowsHoldsItBack() {
+        listOf(access(), access(carPlayPresent = true)).forEach { sessions ->
+            val fresh = FakeRadio().yielded()
+            fresh.musicActive = true
+            fresh.sessions(sessions)
+            fresh.advance(600_000)
+            assertEquals(Phase.YIELDED, fresh.phase)
+            assertFalse(RequestFocus in fresh.actions)
+            assertEquals(setOf(Timer.QUIET), fresh.timers)
+            fresh.musicActive = false
+            fresh.advance(5_000)
+            assertEquals(Phase.CONNECTING, fresh.phase)
+        }
+    }
+
+    @Test fun activeMusicAlsoCountsWhenTheReturnHadToWaitForInternet() {
+        radio.yielded()
+        radio.send(RadioEvent.NetworkLost)
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.WAITING_FOR_INTERNET, radio.phase)
+        radio.musicActive = true
+        radio.send(RadioEvent.NetworkAvailable)
+        radio.advance(600_000)
+        assertStillWaiting()
+        radio.musicActive = false
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    private fun shortReturn() {
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+        radio.advance(9_999)
+        radio.carPlayMusicStarts()
+    }
+
+    @Test fun threeShortReturnsEndIt() {
+        radio.yielded()
+        shortReturn()
+        assertEquals(Phase.YIELDED, radio.phase)
+        shortReturn()
+        assertEquals(Phase.YIELDED, radio.phase)
+        shortReturn()
+        assertEndedForCarPlay()
+    }
+
+    @Test fun shortReturnsOlderThanTenMinutesDoNotCount() {
+        radio.yielded()
+        shortReturn()
+        shortReturn()
+        radio.advance(600_000)
+        shortReturn()
+        assertEquals(Phase.YIELDED, radio.phase)
+    }
+
+    @Test fun aReturnThatLastedTenSecondsIsNotShort() {
+        radio.yielded()
+        repeat(4) {
+            radio.carPlayPauses()
+            radio.advance(5_000 + 10_000)
+            radio.carPlayMusicStarts()
+            assertEquals(Phase.YIELDED, radio.phase)
+        }
+        assertTrue(radio.state.shortResumesMs.isEmpty())
+    }
+
+    @Test fun aRefusedRequestAfterAReturnGivesWay() {
+        radio.yielded()
+        radio.focusAnswer = FocusAnswer.FAILED
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.GAVE_WAY, radio.phase)
+        assertEquals(EndReason.OTHER_APP, radio.state.end)
+    }
+
+    @Test fun theNetworkOnlyChangesOnline() {
+        radio.yielded()
+        val before = radio.state
+        radio.send(RadioEvent.NetworkLost)
+        assertEquals(before.copy(online = false), radio.state)
+        radio.send(RadioEvent.NetworkAvailable)
+        assertEquals(before, radio.state)
+        assertTrue(radio.actions.isEmpty())
+    }
+
+    @Test fun comingBackWithoutInternetWaitsForItWithoutFocus() {
+        radio.yielded()
+        radio.send(RadioEvent.NetworkLost)
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.WAITING_FOR_INTERNET, radio.phase)
+        assertFalse(RequestFocus in radio.actions)
+        radio.sessions(access(carPlayPlaying = true))
+        radio.send(RadioEvent.NetworkAvailable)
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun switchingTheSettingOffEndsTheWait() {
+        radio.yielded()
+        radio.send(RadioEvent.ResumeSettingChanged(false))
+        assertEndedForCarPlay()
+    }
+
+    @Test fun switchingTheSettingOffWhilePlayingAppliesToTheNextLoss() {
+        radio.playing()
+        radio.send(RadioEvent.ResumeSettingChanged(false))
+        assertEquals(Phase.PLAYING, radio.phase)
+        radio.carPlayMusicStarts()
+        assertEndedForCarPlay()
+    }
+
+    @Test fun losingAccessEndsTheWait() {
+        radio.yielded()
+        radio.sessions(noAccess)
+        assertEndedForCarPlay()
+    }
+
+    @Test fun stopEndsTheWaitAndTheRadioStaysStopped() {
+        radio.yielded()
+        radio.carPlayPauses()
+        radio.send(RadioEvent.Stop)
+        assertEquals(Phase.STOPPED, radio.phase)
+        assertTrue(EndService in radio.actions)
+        radio.actions.clear()
+        radio.advance(60_000)
+        assertEquals(Phase.STOPPED, radio.phase)
+        assertTrue(radio.actions.isEmpty())
+    }
+
+    @Test fun aRestartedProcessYieldsAgainDuringCarPlayMusic() {
+        radio.play(StartKind.AUTOMATIC, access(carPlayPlaying = true))
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun anAutomaticStartDoesNotEndTheWait() {
+        radio.yielded()
+        radio.play(StartKind.AUTOMATIC, access())
+        assertStillWaiting()
+    }
+}
