@@ -10,6 +10,8 @@ What the radio hears of other apps is in [sound-watching.md](sound-watching.md).
   It never plays at half volume.
 - It never starts or comes back by itself during a call, an assistant or other sound that it can notice.
   The two known exceptions are under [Limits](#limits).
+- It is silent while a call or an assistant is seen, and until 5 quiet seconds have passed after it.
+  No gain of focus, no tap on Play and no return of the internet shortens them.
 - After Stop it stays silent until the next Play or the next car start.
 - Play never stops the radio, and Stop never starts it.
 - After giving way to another app it does not come back by itself.
@@ -20,7 +22,7 @@ What the radio hears of other apps is in [sound-watching.md](sound-watching.md).
 - Only the two addresses in `StreamSource` are used.
   An address that they lead to carries a short-lived token and is never saved, logged or written in code.
 
-`InvariantTest` checks the first rules with 6,000 random histories.
+`InvariantTest` checks the first rules with 6,000 random histories, and the rule of the call after every single event.
 
 ## Phases
 
@@ -41,7 +43,7 @@ The first row that is true wins.
 | `PLAYING` | The player sounds and the focus is held | Stop |
 | `CONNECTING` | Everything else | Stop |
 
-Mute reasons: the focus is away or only promised, a call or assistant, or a navigation voice that is not ignored.
+Mute reasons: the focus is away or only promised, a call or assistant that is [not over yet](#calls-and-assistants), or a navigation voice that is not ignored.
 
 ## Two ways to start
 
@@ -49,7 +51,7 @@ Mute reasons: the focus is away or only promised, a call or assistant, or a navi
 | --- | --- | --- |
 | CarPlay music plays | Asks it to pause, waits up to 3 s | Yields |
 | Another app plays | Takes the focus | Waits up to 60 s, then gives way |
-| Call or assistant | Waits without a limit | Waits. The 60 s start again while it lasts |
+| Call or assistant that is not over yet | Waits without a limit | Waits. The 60 s start again while it lasts |
 | Navigation voice already open | Ignored until it goes | Counts as other sound |
 | No internet | Waits without a limit | Waits without a limit |
 
@@ -60,6 +62,36 @@ Mute reasons: the focus is away or only promised, a call or assistant, or a navi
 - Without notification access the radio cannot see CarPlay.
   A tap on Play then sends one ordinary pause key if music is active.
 
+## Calls and assistants
+
+DiPlay pauses its voice player in the gaps of a call, and Android 9 then no longer lists it.
+A player that is gone therefore does not mean that the call is over.
+
+```text
+ voice seen, or audio mode not normal
+        |
+        v
+ call: silent, no timer while the voice is listed
+        |
+        | voice gone, or first normal look
+        v
+ 5 quiet seconds -- voice comes back ------> call
+        |
+        v
+ look at the audio mode -- not normal -----> call
+        |                                    (next look in 5 s)
+        v
+ over: unmute, connect or ask for the focus
+```
+
+- One rule holds in every state: `callMutes` is true from the first sign of a call until it is over.
+- The wait for the audio mode has no limit.
+- A mode that was not normal must stay normal for 5 s, from one look to a later one.
+- Stop ends the wait at once, and a Play right after it still waits for the rest of the 5 s.
+- A tap on Play brings the audio mode with it.
+  If that shows a call, a radio that plays falls silent.
+- A navigation voice has no such wait: the radio is back at once.
+
 ## Audio focus
 
 | Event | What follows |
@@ -68,7 +100,7 @@ Mute reasons: the focus is away or only promised, a call or assistant, or a navi
 | Delayed | `INTERRUPTED` until the gain comes |
 | Refused at a start or a return | Gives way |
 | Lost for a moment, also "may duck" | Mutes at once |
-| Gain | Unmutes, or connects again |
+| Gain | Unmutes, or connects again, but never before a call is over |
 | Lost for good, without notification access | Gives way |
 | Lost for good, with access | Mutes, and judges after 3 s |
 
@@ -105,6 +137,7 @@ A refusal starts the 10 s again.
 "Yield" means: disconnect, give up the focus, stay wanted, and wait.
 
 - The radio comes back when all has been quiet for 5 s: no session plays, no call, assistant or navigation voice, a normal audio mode and no active music.
+  After a call these are the same 5 s, not 5 more.
 - There is no time limit on this wait.
 - The third return in 10 minutes that is lost again within 10 s ends the wait.
   Otherwise two apps could take turns for ever.
@@ -140,7 +173,8 @@ Starting a timer replaces a running one, and each one checks that it still appli
 | Timer | Length | Purpose |
 | --- | --- | --- |
 | `LOSS_CHECK` | 3 s | Wait after a loss before judging who plays |
-| `QUIET` | 5 s | Silence after CarPlay music, and looks for the end of a call |
+| `CALL_END` | 5 s | Silence after a call or assistant, then a look at the audio mode |
+| `QUIET` | 5 s | Silence after CarPlay music |
 | `CARPLAY_PAUSE` | 3 s | Wait for CarPlay to pause |
 | `GUIDANCE_LIMIT` | 30 s | A navigation voice open longer than this is ignored |
 | `MUTE_LIMIT` | 30 s | A muted player disconnects |

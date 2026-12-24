@@ -38,8 +38,8 @@ data class RadioState(
     val failedRounds: Int = 0,
     val sessions: SessionSnapshot = SessionSnapshot(),
     val voice: VoiceSnapshot = VoiceSnapshot(),
-    val inCall: Boolean = false,              // a look at the audio mode saw a call, less than 5 quiet seconds ago
-    val modeNormalSinceMs: Long? = null,      // the first normal look after that call
+    val inCall: Boolean = false,              // a voice or the audio mode showed a call, and it is not over yet
+    val callGoneSinceMs: Long? = null,        // since when neither of them shows that call
     val silentSinceMs: Long? = null,          // the first silent look since a gain is missing
     val afterCarPlay: Boolean = false,        // gave way to CarPlay music and has not come back yet
     val guidanceIgnored: Boolean = false,     // a guidance player that is open but taken as silent
@@ -53,6 +53,11 @@ data class RadioState(
 ) {
     val callMutes: Boolean
         get() = voice.callOrAssistant || inCall
+
+    /** The voice of a call is gone. Only a look at the audio mode after 5 quiet seconds can say that it is over. */
+    val callEndIsDue: Boolean
+        get() = wanted && online && inCall && !voice.callOrAssistant &&
+            gate == Gate.NONE && focus != Focus.CHECKING && !gainIsDue // these waits look by themselves
 
     val guidanceMutes: Boolean
         get() = voice.guidance && !guidanceIgnored

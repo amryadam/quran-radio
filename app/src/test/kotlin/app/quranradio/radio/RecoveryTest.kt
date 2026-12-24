@@ -164,21 +164,26 @@ class RecoveryTest {
     @Test fun aTapOnPlayDuringACallWaits() {
         interrupted()
         radio.play(voice = VoiceSnapshot(callOrAssistant = true))
+        radio.voice(call = false)
         radio.inCall = true
         radio.play()
         assertEquals(0, requests())
         assertEquals(Phase.INTERRUPTED, radio.phase)
         radio.inCall = false
         radio.focus(FocusChange.GAIN)
-        assertEquals("the call is not remembered", Phase.PLAYING, radio.phase)
+        assertEquals("the call is not over yet", Phase.INTERRUPTED, radio.phase)
+        radio.advance(10_000)
+        assertEquals(Phase.PLAYING, radio.phase)
     }
 
-    @Test fun aTapOnPlayAfterACallDoesNotWaitForTheFiveQuietSeconds() {
+    @Test fun aTapOnPlayAfterACallWaitsForTheFiveQuietSeconds() {
         radio.inCall = true
         radio.play()
         radio.advance(20_000)
         radio.inCall = false
         radio.play()
+        assertEquals(Phase.INTERRUPTED, radio.phase)
+        radio.advance(10_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 

@@ -53,9 +53,12 @@ Android lists every started player with its usage, but not with its app.
 
 | Usage | Taken as | Silences the radio |
 | --- | --- | --- |
-| `USAGE_VOICE_COMMUNICATION` | Call | Until it goes |
-| `USAGE_ASSISTANT` | Assistant | Until it goes |
+| `USAGE_VOICE_COMMUNICATION` | Call | Until 5 s after it went |
+| `USAGE_ASSISTANT` | Assistant | Until 5 s after it went |
 | `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` | Navigation voice | Until it goes, at most 30 s |
+
+Android 9 lists a player only while it is started.
+DiPlay pauses the player of a call or of Siri when no sound arrives, so such a voice goes and comes back within one call.
 
 A phone's ringtone may come with the usage of a navigation voice.
 The radio cannot tell them apart.
@@ -69,10 +72,11 @@ Repeated looks happen only in these waits:
 | --- | --- |
 | An automatic start waits for other sound to end, at most 60 s unless a call lasts | 1 s |
 | A gain is missing and nobody sends events of sound | 1 s in silence, 5 s with sound |
-| After CarPlay music, or a call that only the audio mode shows | 5 s |
+| After CarPlay music | 5 s |
+| After the voice of a call or assistant, or while only the audio mode shows a call | 5 s |
 
-- A call that only the audio mode shows is over when the mode was normal for 5 s.
-  A call with short pauses is therefore one call.
+- While the voice of a call is listed there is no look at all.
+- What the radio makes of the end of a call is in [radio.md](radio.md#calls-and-assistants).
 - A look writes to the event log only when its answer differs from the last one.
 
 ## Steady volume

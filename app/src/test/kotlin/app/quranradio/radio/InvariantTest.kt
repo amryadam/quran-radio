@@ -18,24 +18,64 @@ class InvariantTest {
         FakeRadio.access(carPlayPlaying = true, otherPlaying = true),
     )
 
-    /** Whether the player can be heard, worked out from the actions alone. */
-    private fun audible(actions: List<RadioAction>): Boolean {
-        var open = false
-        var muted = false
-        actions.forEach {
-            when (it) {
-                is RadioAction.Connect -> { open = true; muted = false }
-                RadioAction.Disconnect -> open = false
-                is RadioAction.SetMuted -> muted = it.muted
-                else -> Unit
+    /**
+     * What the radio was told of calls, kept apart from the machine.
+     * After every single event the radio must be silent during a call and in the 5 s after it.
+     */
+    private class CallListener(private val radio: FakeRadio, private val seed: Int) {
+        private var voice = false
+        private var modeShowsCall = false
+        private var lastSeenMs: Long? = null
+
+        init {
+            radio.beforeEvent = ::hear
+            radio.afterEvent = ::check
+        }
+
+        private fun hear(event: RadioEvent) {
+            if (event is RadioEvent.Play) {
+                voice = event.voice.callOrAssistant
+                modeShowsCall = event.inCall
+            }
+            if (!radio.state.wanted && event !is RadioEvent.Play) return
+            val sounded = voice
+            if (event is RadioEvent.VoiceChanged) voice = event.voice.callOrAssistant
+            if (event is RadioEvent.SoundCheck) modeShowsCall = event.inCall
+            if (sounded || voice) lastSeenMs = radio.nowMs
+        }
+
+        private fun check() {
+            if (!radio.audible) return
+            val say = "seed $seed: ${radio.state}"
+            assertFalse("sound during a call, $say", voice)
+            assertFalse("sound while the audio mode shows a call, $say", modeShowsCall)
+            val since = lastSeenMs?.let { radio.nowMs - it }
+            assertTrue("sound $since ms after a call, $say", since == null || since >= 5_000)
+        }
+    }
+
+    /** DiPlay pauses its voice player in the gaps of a call, and Android 9 then does not list it. */
+    private fun FakeRadio.callWithGaps(random: Random) {
+        repeat(1 + random.nextInt(4)) {
+            voice(call = true, guidance = random.nextInt(4) == 0)
+            advance(random.nextLong(if (random.nextInt(4) == 0) 40_000 else 6_000))
+            voice(guidance = random.nextInt(4) == 0)
+            advance(random.nextLong(5_000))
+            when (random.nextInt(8)) {
+                0 -> play()
+                1 -> focus(FocusChange.GAIN)
+                2 -> inCall = random.nextBoolean()
+                3 -> {
+                    send(RadioEvent.Stop)
+                    play()
+                }
             }
         }
-        return open && !muted
     }
 
     private fun FakeRadio.randomStep(random: Random) {
-        when (random.nextInt(16)) {
-            0 -> play(StartKind.DRIVER, sessions.random(random), VoiceSnapshot(random.nextBoolean(), random.nextBoolean()))
+        when (random.nextInt(18)) {
+            0 -> play(StartKind.DRIVER, sessions.random(random))
             1 -> play(StartKind.AUTOMATIC, sessions.random(random))
             2 -> if (random.nextInt(4) == 0) send(RadioEvent.Stop)
             3 -> send(RadioEvent.NetworkAvailable)
@@ -48,8 +88,9 @@ class InvariantTest {
             12 -> inCall = random.nextBoolean()
             13 -> focusAnswer = FocusAnswer.entries.random(random)
             14, 15 -> musicActive = random.nextBoolean()
+            16, 17 -> callWithGaps(random)
         }
-        advance(random.nextLong(40_000))
+        advance(random.nextLong(if (random.nextBoolean()) 40_000 else 5_000))
     }
 
     /**
@@ -76,7 +117,7 @@ class InvariantTest {
     }
 
     private fun FakeRadio.assertSafe(seed: Int) {
-        if (audible(actions)) {
+        if (audible) {
             assertEquals("seed $seed", Focus.HELD, state.focus)
             assertTrue("seed $seed", !state.muted && state.gate == Gate.NONE && state.wanted && state.online)
         }
@@ -87,6 +128,7 @@ class InvariantTest {
         repeat(3_000) { seed ->
             val random = Random(seed)
             val radio = FakeRadio()
+            CallListener(radio, seed)
             radio.assertNobodyElseIsHeard(seed)
             repeat(40) {
                 radio.randomStep(random)

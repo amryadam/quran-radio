@@ -143,6 +143,7 @@ class StartTest {
         radio.advance(120_000)
         assertTrue(radio.done().isEmpty())
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(listOf(RequestFocus, Connect(OFFICIAL)), radio.done())
     }
 
@@ -175,6 +176,7 @@ class StartTest {
         radio.play(sessions = access(carPlayPlaying = true), voice = call)
         assertTrue(radio.done().isEmpty())
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(listOf<RadioAction>(PauseCarPlay), radio.done())
     }
 
@@ -184,7 +186,7 @@ class StartTest {
         radio.advance(10_000)
         assertTrue(radio.done().isEmpty())
         radio.voice(call = false)
-        radio.advance(1_000)
+        radio.advance(5_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
@@ -194,7 +196,7 @@ class StartTest {
         assertEquals(Phase.WAITING_FOR_QUIET, radio.phase)
         assertTrue(radio.done().isEmpty())
         radio.voice(call = false)
-        radio.advance(1_000)
+        radio.advance(5_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 

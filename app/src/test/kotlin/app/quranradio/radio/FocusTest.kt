@@ -154,6 +154,7 @@ class FocusTest {
         assertFalse(RequestFocus in radio.actions)
         assertEquals(Phase.INTERRUPTED, radio.phase)
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(1, radio.actions.count { it == RequestFocus })
         assertEquals(Connect(OFFICIAL), radio.done().last())
     }

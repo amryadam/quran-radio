@@ -28,10 +28,24 @@ class FakeRadio(online: Boolean = true) {
     val phase get() = state.phase
     val timers get() = running.map { it.timer }.toSet()
 
+    /** What Android would list now. The machine hears of a change only while the radio is wanted. */
+    var voice = VoiceSnapshot()
+        private set
+
+    /** The player can be heard, worked out from the actions alone. */
+    val audible get() = open && !silenced
+    private var open = false
+    private var silenced = false
+
+    /** Told of each event before it is worked through, and again when everything that follows from it is done. */
+    var beforeEvent: (RadioEvent) -> Unit = {}
+    var afterEvent: () -> Unit = {}
+
     /** Told of each focus request that does not come directly from a tap, with the states before and after. */
     var onRequest: (RadioState, RadioState) -> Unit = { _, _ -> }
 
     fun send(event: RadioEvent) {
+        beforeEvent(event)
         val before = state
         val step = machine.reduce(state, event, nowMs)
         state = step.state
@@ -48,9 +62,16 @@ class FakeRadio(online: Boolean = true) {
                     send(RadioEvent.FocusResult(focusAnswer))
                 }
                 CheckSound -> send(RadioEvent.SoundCheck(musicActive, inCall))
+                is RadioAction.Connect -> {
+                    open = true
+                    silenced = false
+                }
+                RadioAction.Disconnect -> open = false
+                is RadioAction.SetMuted -> silenced = action.muted
                 else -> Unit
             }
         }
+        afterEvent()
     }
 
     /** Moves the clock and fires every timer that ends on the way, in order. */
@@ -69,8 +90,11 @@ class FakeRadio(online: Boolean = true) {
     fun play(
         kind: StartKind = StartKind.DRIVER,
         sessions: SessionSnapshot = access(),
-        voice: VoiceSnapshot = VoiceSnapshot(),
-    ) = send(RadioEvent.Play(kind, sessions, voice, musicActive, inCall, resumeAfterCarPlay))
+        voice: VoiceSnapshot = this.voice,
+    ) {
+        this.voice = voice
+        send(RadioEvent.Play(kind, sessions, voice, musicActive, inCall, resumeAfterCarPlay))
+    }
 
     /** Taps Play and lets the sound begin. */
     fun playing(sessions: SessionSnapshot = access()): FakeRadio {
@@ -97,8 +121,10 @@ class FakeRadio(online: Boolean = true) {
     fun carPlayPauses() = sessions(access(carPlayPresent = true))
     fun sessions(sessions: SessionSnapshot) = send(RadioEvent.SessionsChanged(sessions))
     fun focus(change: FocusChange) = send(RadioEvent.FocusChanged(change))
-    fun voice(call: Boolean = false, guidance: Boolean = false) =
-        send(RadioEvent.VoiceChanged(VoiceSnapshot(callOrAssistant = call, guidance = guidance)))
+    fun voice(call: Boolean = false, guidance: Boolean = false) {
+        voice = VoiceSnapshot(callOrAssistant = call, guidance = guidance)
+        send(RadioEvent.VoiceChanged(voice))
+    }
     fun fail() = send(RadioEvent.PlayerFailed("ERROR_CODE_IO_BAD_HTTP_STATUS"))
 
     /** What was done, without timers, checks and log lines. */
