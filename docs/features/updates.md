@@ -14,6 +14,11 @@ How a release is made is in [release.md](../release.md).
 - Android always asks the driver before an installation.
   The app does not try a silent one.
 - A failed check by itself says nothing and is not repeated by a timer.
+- An automatic check that comes while another check runs is not lost.
+  The newest one is kept, and it runs once if the running check fails.
+  It stays on its own Wi-Fi, and each request runs at most once, so this cannot go round in circles.
+- Only an answer to the current installation counts.
+  Android numbers every installation, and it answers for an abandoned one too, often when the next one already runs.
 - The job runs once and never sets itself again.
 - Only one thing is done at a time.
   A tap on Download or Install ends a check that runs by itself, but nothing that the driver started.
@@ -96,13 +101,19 @@ There is no way back to an older version.
 
 ## Installation
 
-1. `Updates` saves the time, and whether the radio is on.
+1. The file is checked again, and Android's `PackageInstaller` opens a session with its own number.
+   Every earlier session of this app is taken back.
+2. `Updates` saves this number, the time, and whether the radio is on.
    Waiting for CarPlay music counts as on.
-2. The file is checked again and handed to Android's `PackageInstaller`.
+   Only then does Android get the file.
+   Because the number is saved, the answer is also understood if the app's process ended in between.
 3. Android asks the driver, and then ends the old app.
 4. The new version gets `MY_PACKAGE_REPLACED`, deletes the file and draws the widgets.
 5. It starts the radio if it was on and the note is younger than 10 minutes.
    The note works once.
+
+A car may have no page to confirm an installation, or may not let the app open it.
+Then the session is taken back, and the About page shows the same help as for a car that does not allow installing.
 
 The driver must allow this app once to install others.
 If the car does not allow it, the About page opens the setting and shows the ADB command.

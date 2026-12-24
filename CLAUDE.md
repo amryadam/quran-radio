@@ -70,6 +70,7 @@ Documentation in this repository has two tiers:
 - **No test uses the internet.**
   The build refuses every such connection, and the run then fails.
 - **Nothing private is in the repository:** no key, password, name of a person, email address, home folder, car position, private network address, or address with a token.
+  Only the name and address that a commit or tag carries as its author are public by choice.
 - **Nothing of the broadcaster is in the repository:** no picture, logo or real schedule, also not in a test.
 - **Nothing is invented on the screen.**
   A programme comes from the broadcaster's schedule and is labelled so, and there are no prayer times without a position.

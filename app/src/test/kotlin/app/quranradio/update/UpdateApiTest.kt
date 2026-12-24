@@ -92,6 +92,25 @@ class UpdateApiTest {
         assertTrue("$bytes", bytes <= 2 * 16_384)
     }
 
+    /** Each byte comes in time, but all of them together would keep the car awake. */
+    @Test fun aCheckThatOnlyDripsEnds() {
+        Thread {
+            try {
+                server.accept().use { socket ->
+                    val out = socket.getOutputStream()
+                    out.write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".toByteArray())
+                    repeat(150) {
+                        out.write(' '.code)
+                        out.flush()
+                        Thread.sleep(20)
+                    }
+                }
+            } catch (_: IOException) { // the app hung up
+            }
+        }.start()
+        fails("too slow") { UpdateApi("$base/releases", {}, maxCheckMs = 1_000) { true }.manifest() }
+    }
+
     private fun release(size: Long) = UpdateManifest(12, "1.2", 28, size, SHA, "", "")
 
     /** A newer release may come between the check and the tap. The file must still fit the manifest that was read. */

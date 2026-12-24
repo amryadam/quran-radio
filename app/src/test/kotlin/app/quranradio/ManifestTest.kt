@@ -6,7 +6,11 @@ import android.content.ComponentName
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import app.quranradio.audio.SessionAccessService
+import app.quranradio.update.InstallReceiver
+import app.quranradio.update.UpdateJob
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,5 +43,14 @@ class ManifestTest {
         assertEquals(0, context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
         val listener = context.packageManager.getServiceInfo(ComponentName(context, SessionAccessService::class.java), 0)
         assertEquals(Manifest.permission.BIND_NOTIFICATION_LISTENER_SERVICE, listener.permission)
+    }
+
+    /** Without the first two Android never starts the job. Another app must not be able to invent an answer. */
+    @Test fun androidStartsTheUpdateJobAndNobodyElseAnswersAboutAnInstallation() {
+        val job = context.packageManager.getServiceInfo(ComponentName(context, UpdateJob::class.java), 0)
+        assertEquals("android.permission.BIND_JOB_SERVICE", job.permission)
+        assertTrue(job.exported)
+        val answers = context.packageManager.getReceiverInfo(ComponentName(context, InstallReceiver::class.java), 0)
+        assertFalse(answers.exported)
     }
 }

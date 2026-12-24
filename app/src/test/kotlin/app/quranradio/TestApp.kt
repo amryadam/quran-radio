@@ -3,6 +3,7 @@ package app.quranradio
 
 import app.quranradio.radio.StreamPlayer
 import app.quranradio.radio.StreamSource
+import app.quranradio.update.UpdateSource
 import java.io.IOException
 
 class SilentPlayer : StreamPlayer {
@@ -16,8 +17,9 @@ class SilentPlayer : StreamPlayer {
 open class TestApp : QuranRadioApp() {
     val player = SilentPlayer()
 
-    protected fun graph(updateRepository: String) = AppGraph(
-        this, player, { throw IOException("no internet") }, { throw IOException("no internet") }, updateRepository,
+    protected fun graph(updateRepository: String, updates: UpdateSource? = null) = AppGraph(
+        this, player, { throw IOException("no internet") }, { throw IOException("no internet") }, updates,
+        updateRepository,
     )
 
     override fun newGraph() = graph(updateRepository = "")

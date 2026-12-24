@@ -35,11 +35,12 @@ internal fun fromGitHub(url: URL): Boolean =
 class UpdateApi(
     private val releases: String,
     private val addBytes: (Long) -> Unit,
+    private val maxCheckMs: Int = 20_000, // a check may keep the car awake for so long and no longer
     private val allowed: (URL) -> Boolean = ::fromGitHub,
 ) : UpdateSource {
     override fun manifest(open: (URL) -> URLConnection): String {
         val body = ByteArrayOutputStream()
-        read(URL("$releases/latest/download/update.json"), body, MAX_MANIFEST_BYTES, Deadline(MAX_CHECK_MS), open) {}
+        read(URL("$releases/latest/download/update.json"), body, MAX_MANIFEST_BYTES, Deadline(maxCheckMs), open) {}
         return body.toString("UTF-8")
     }
 
@@ -106,7 +107,6 @@ class UpdateApi(
         throw IOException("too many redirects")
     }
 
-    /** A check may keep the car awake for 20 seconds and no longer. */
     private class Deadline(allMs: Int) {
         private val end = System.nanoTime() + allMs * 1_000_000L
         fun leftMs(): Int {
@@ -120,7 +120,6 @@ class UpdateApi(
         const val MAX_APK_BYTES = 20_000_000L
         private const val MAX_MANIFEST_BYTES = 16_384L
         private const val TIMEOUT_MS = 15_000
-        private const val MAX_CHECK_MS = 20_000
         private const val MAX_STEPS = 5
         private const val TOO_LARGE = "larger than allowed"
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)

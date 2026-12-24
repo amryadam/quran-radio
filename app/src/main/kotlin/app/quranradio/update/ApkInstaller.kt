@@ -10,9 +10,13 @@ interface ApkInstaller {
     /** False until the driver allows this app to install others. */
     val allowed: Boolean
 
+    /** Takes every earlier session back and opens a new one, whose number Android puts into each answer. */
+    @Throws(IOException::class)
+    fun newSession(file: File): Int
+
     /** Hands the file to Android, which then asks the driver. Any refusal is an IOException. For a worker thread. */
     @Throws(IOException::class)
-    fun install(file: File)
+    fun install(session: Int, file: File)
 
-    fun abandon()
+    fun abandon(session: Int)
 }
