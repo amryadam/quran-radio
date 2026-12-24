@@ -19,6 +19,7 @@ This plan says how to build it and does not repeat its reasons.
 - [Which task covers which part of the spec](#which-task-covers-which-part-of-the-spec)
 - [File map](#file-map)
 - [What was checked while writing](#what-was-checked-while-writing)
+- [State on 24 December 2026](#state-on-24-december-2026)
 - [Phase 1: project and decision core](#phase-1-project-and-decision-core)
   - [Task 1: Project](#task-1-project)
   - [Task 2: State and phases](#task-2-state-and-phases)
