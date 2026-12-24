@@ -66,6 +66,7 @@ It keeps the page clear of the car's bars and scales everything in it.
 | A phone, 400 x 800 dp | 1 | 400 x 800 dp |
 
 `AlignmentTest` checks the edges of the pages in these windows, at text size 1 and 1.3.
+The reference pictures whose names start with `car_` have the size and density of the car.
 
 ## Home
 
