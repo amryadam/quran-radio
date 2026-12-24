@@ -68,7 +68,8 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             is RadioEvent.ResumeSettingChanged -> resumeSettingChanged(event.on)
             else -> if (s.wanted) runWanted(event)
         }
-        if (s.gainIsDue != gainWasDue) watchForGain()
+        if (s.lossIsExplainedNow) s = s.copy(lossExplained = true)
+        if (s.gainIsDue != gainWasDue || (s.needsTap && s.lossExplained)) watchForGain()
         if (s.callEndIsDue != callEndWasDue) watchForCallEnd()
         return Step(s, actions)
     }
@@ -193,7 +194,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     }
 
     private fun otherSound(musicActive: Boolean): Boolean = when {
-        s.callMutes || s.guidanceMutes -> true
+        s.callMutes || s.guidanceMutes || s.voice.other -> true
         s.sessions.access && s.sessions.otherPlaying -> true
         // DiPlay's open but silent track may count as active music.
         s.sessions.access && s.sessions.carPlayPresent -> false
@@ -240,8 +241,11 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
         if (s.focus == Focus.HELD || s.focus == Focus.CHECKING) return
         when (result) {
             FocusAnswer.GRANTED -> focusHeld()
-            FocusAnswer.DELAYED -> s = s.copy(focus = Focus.DELAYED)
-            // While a gain is missing, the timer asks again after the next 10 silent seconds.
+            FocusAnswer.DELAYED -> s = s.copy(
+                focus = Focus.DELAYED,
+                lossExplained = s.lossExplained && s.focus != Focus.NONE, // each loss needs its own sign
+            )
+            // While a gain is missing, the wait for it goes on as before.
             FocusAnswer.FAILED -> if (s.focus == Focus.NONE) finish(EndReason.OTHER_APP)
         }
     }
@@ -253,7 +257,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
 
     /** Some firmware takes the focus for a moment and never gives it back. */
     private fun watchForGain() {
-        s = s.copy(silentSinceMs = null)
+        s = s.copy(silentSinceMs = null, needsTap = false)
         if (s.gainIsDue) {
             // An ordinary gain comes at once. It finds the player still open for the first 5 s.
             start(Timer.RECOVERY, if (connected) RadioMachine.QUIET_MS else RadioMachine.SOUND_CHECK_MS)
@@ -262,13 +266,24 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
         }
     }
 
-    /** Asks for the focus again after 10 s in which every look found silence. */
+    /**
+     * Asks for the focus again after 10 s in which every look found silence.
+     * If nobody was ever seen, somebody unseen may still hold it, and then only the driver asks.
+     */
     private fun recoverAfterSilence(sound: Boolean) {
         val since = if (sound) null else s.silentSinceMs ?: nowMs
-        val asks = since != null && nowMs - since >= RadioMachine.RECOVERY_MS
-        s = s.copy(silentSinceMs = if (asks) nowMs else since) // a refusal starts the 10 s again
+        val silentLongEnough = since != null && nowMs - since >= RadioMachine.RECOVERY_MS
+        s = s.copy(
+            silentSinceMs = if (silentLongEnough) nowMs else since, // a refusal starts the 10 s again
+            lossExplained = s.lossExplained || sound,
+        )
+        if (silentLongEnough && !s.lossExplained) {
+            actions += Log("No focus gain came and nobody was seen, waiting for the driver")
+            s = s.copy(needsTap = true)
+            return
+        }
         start(Timer.RECOVERY, if (sound) RadioMachine.QUIET_MS else RadioMachine.SOUND_CHECK_MS)
-        if (asks) {
+        if (silentLongEnough) {
             actions += Log("No focus gain came, asking again")
             actions += RequestFocus
         }
@@ -278,7 +293,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
         when (change) {
             FocusChange.GAIN -> if (s.focus == Focus.LOST_FOR_NOW || s.focus == Focus.DELAYED) focusHeld()
             FocusChange.LOSS_TRANSIENT, FocusChange.LOSS_TRANSIENT_CAN_DUCK -> if (s.focus == Focus.HELD) {
-                silencing { s = s.copy(focus = Focus.LOST_FOR_NOW) }
+                silencing { s = s.copy(focus = Focus.LOST_FOR_NOW, lossExplained = false) }
             }
             FocusChange.LOSS -> if (s.focus != Focus.NONE && s.focus != Focus.CHECKING) focusLost()
         }
@@ -313,11 +328,12 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
                 actions += Log("Taking focus back, ${reclaims.size + 1} of ${RadioMachine.MAX_RECLAIMS}")
                 s = s.copy(
                     focus = Focus.NONE,
-                    start = StartKind.AUTOMATIC, // if a call delays it, look again before asking
+                    start = StartKind.AUTOMATIC, // if somebody delays it, look again before asking
                     reclaimTimesMs = reclaims + nowMs,
                 )
-                if (s.callMutes) {
+                if (s.callMutes || s.voice.other) {
                     disconnect() // our own silent player would count as music when the radio looks again
+                    goOn()
                 } else {
                     actions += RequestFocus
                 }

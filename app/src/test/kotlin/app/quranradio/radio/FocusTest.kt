@@ -159,6 +159,17 @@ class FocusTest {
         assertEquals(Connect(OFFICIAL), radio.done().last())
     }
 
+    @Test fun reclaimWhileAnotherPlayerSoundsWaitsForItsEnd() {
+        radio.playing()
+        radio.voice(other = true)
+        connectCarPlaySilently()
+        assertEquals(Phase.WAITING_FOR_QUIET, radio.phase)
+        assertFalse(RequestFocus in radio.actions)
+        radio.voice()
+        radio.advance(1_000)
+        assertEquals(listOf(RequestFocus, Connect(OFFICIAL)), radio.done().takeLast(2))
+    }
+
     @Test fun reclaimWhileTheAudioModeShowsACallAsksAfterIt() {
         radio.playing()
         radio.inCall = true

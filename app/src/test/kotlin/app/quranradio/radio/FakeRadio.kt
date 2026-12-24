@@ -121,8 +121,8 @@ class FakeRadio(online: Boolean = true) {
     fun carPlayPauses() = sessions(access(carPlayPresent = true))
     fun sessions(sessions: SessionSnapshot) = send(RadioEvent.SessionsChanged(sessions))
     fun focus(change: FocusChange) = send(RadioEvent.FocusChanged(change))
-    fun voice(call: Boolean = false, guidance: Boolean = false) {
-        voice = VoiceSnapshot(callOrAssistant = call, guidance = guidance)
+    fun voice(call: Boolean = false, guidance: Boolean = false, media: Boolean = false, other: Boolean = false) {
+        voice = VoiceSnapshot(callOrAssistant = call, guidance = guidance, media = media, other = other)
         send(RadioEvent.VoiceChanged(voice))
     }
     fun fail() = send(RadioEvent.PlayerFailed("ERROR_CODE_IO_BAD_HTTP_STATUS"))

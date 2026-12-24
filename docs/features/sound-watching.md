@@ -23,7 +23,7 @@ What it decides from this is in [radio.md](radio.md).
 | --- | --- | --- | --- |
 | Audio focus (`FocusGate`) | Does another app want the sound? | None | Yes |
 | Media sessions (`SessionWatch`) | Is CarPlay or another app playing? | Notification access | Yes |
-| Started players (`VoiceWatch`) | Is there a call, an assistant or a navigation voice? | None | Yes |
+| Started players (`VoiceWatch`) | Is there a call, an assistant, a navigation voice or any other player? | None | Yes |
 | Active music and audio mode (`CarSound`) | Is anything else heard? | None | No |
 
 ## Sessions
@@ -47,7 +47,7 @@ What it decides from this is in [radio.md](radio.md).
 Access is granted on Android's own page, which Settings opens.
 Settings also shows the ADB command for a car without that page.
 
-## Voices
+## Voices and other players
 
 Android lists every started player with its usage, but not with its app.
 
@@ -56,6 +56,21 @@ Android lists every started player with its usage, but not with its app.
 | `USAGE_VOICE_COMMUNICATION` | Call | Until 5 s after it went |
 | `USAGE_ASSISTANT` | Assistant | Until 5 s after it went |
 | `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` | Navigation voice | Until it goes, at most 30 s |
+| `USAGE_MEDIA` | `media` | No |
+| Any other, also one that Android hides | `other` | No |
+
+`media` and `other` never silence a radio that plays, because the audio focus decides that.
+They count when the radio would begin by itself:
+
+| Wait | `media` | `other` |
+| --- | --- | --- |
+| Before asking for a lost focus again | Counts | Counts |
+| Automatic start, and return after CarPlay music | Left to active music | Counts |
+
+- DiPlay keeps its own music track open, also without music.
+  Active music is what tells whether such a track gives sound, so an open track alone does not hold a start back.
+- The radio plays with `USAGE_MEDIA` and speech as its content, and a player with both is never reported.
+  Android does not say which app a player belongs to, so the radio could not tell it from itself.
 
 Android 9 lists a player only while it is started.
 DiPlay pauses the player of a call or of Siri when no sound arrives, so such a voice goes and comes back within one call.

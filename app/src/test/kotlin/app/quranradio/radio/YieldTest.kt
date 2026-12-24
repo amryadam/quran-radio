@@ -140,6 +140,29 @@ class YieldTest {
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
+    @Test fun aPlayerOfAnotherKindHoldsItBack() {
+        radio.yielded()
+        radio.carPlayPauses()
+        radio.voice(other = true)
+        radio.advance(300_000)
+        assertStillWaiting()
+        assertTrue(radio.timers.isEmpty())
+        radio.voice()
+        radio.advance(4_999)
+        assertStillWaiting()
+        radio.advance(1)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    /** Active music decides about music tracks: DiPlay may leave its own open without any sound in it. */
+    @Test fun anOpenMusicTrackThatGivesNoSoundDoesNotHoldItBack() {
+        radio.yielded()
+        radio.voice(media = true)
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
     @Test fun aCallSeenOnlyThroughTheAudioModeHoldsItBack() {
         radio.yielded()
         radio.inCall = true

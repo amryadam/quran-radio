@@ -15,10 +15,147 @@ class RecoveryTest {
 
     private fun requests() = radio.actions.count { it == RequestFocus }
 
+    /** The player that took the focus was seen, and it has ended. */
     private fun interrupted() = radio.apply {
+        interruptedByNobody()
+        voice(other = true)
+        voice()
+        actions.clear()
+    }
+
+    /** Nothing that Android shows explains the loss. */
+    private fun interruptedByNobody() = radio.apply {
         playing()
         focus(FocusChange.LOSS_TRANSIENT)
         actions.clear()
+    }
+
+    private val signs = mapOf<String, FakeRadio.(Boolean) -> Unit>(
+        "a call" to { voice(call = it) },
+        "a navigation voice" to { voice(guidance = it) },
+        "a player of music" to { voice(media = it) },
+        "a player of another kind" to { voice(other = it) },
+        "CarPlay music" to { sessions(access(carPlayPresent = true, carPlayPlaying = it)) },
+        "another app" to { sessions(access(otherPlaying = it)) },
+        "active music" to { musicActive = it },
+        "the audio mode" to { inCall = it },
+    )
+
+    @Test fun afterEachSignOfALossTheRadioAsksWhenItHasEnded() = signs.forEach { (name, sign) ->
+        val fresh = FakeRadio().playing()
+        fresh.focus(FocusChange.LOSS_TRANSIENT)
+        fresh.sign(true)
+        fresh.advance(20_000)
+        assertFalse(name, RequestFocus in fresh.actions)
+        fresh.sign(false)
+        fresh.advance(9_999)
+        assertFalse(name, RequestFocus in fresh.actions)
+        fresh.advance(10_000)
+        assertTrue(name, RequestFocus in fresh.actions)
+        assertEquals(name, Phase.CONNECTING, fresh.phase)
+    }
+
+    /** A navigation voice is not here: it is ignored after 30 s. */
+    @Test fun nothingIsTakenFromSomebodyWhoStillSounds() = (signs - "a navigation voice").forEach { (name, sign) ->
+        val fresh = FakeRadio().playing()
+        fresh.focus(FocusChange.LOSS_TRANSIENT)
+        fresh.sign(true)
+        fresh.advance(3_600_000)
+        assertFalse(name, RequestFocus in fresh.actions)
+        assertFalse(name, fresh.state.needsTap)
+        assertEquals(name, Phase.INTERRUPTED, fresh.phase)
+    }
+
+    @Test fun aSignFromBeforeTheLossCountsWhileItLasts() {
+        radio.playing()
+        radio.voice(other = true)
+        radio.focus(FocusChange.LOSS_TRANSIENT)
+        radio.voice()
+        radio.advance(16_000)
+        assertEquals(1, requests())
+    }
+
+    @Test fun aLossThatNothingExplainsIsLeftToTheDriver() {
+        interruptedByNobody()
+        radio.advance(15_999)
+        assertFalse(radio.state.needsTap)
+        radio.advance(1)
+        assertTrue(radio.state.needsTap)
+        assertTrue("it costs nothing", radio.timers.isEmpty())
+        radio.advance(3_600_000)
+        assertEquals(0, requests())
+        assertEquals(Phase.INTERRUPTED, radio.phase)
+    }
+
+    @Test fun aLateGainStillBringsTheRadioBack() {
+        interruptedByNobody()
+        radio.advance(3_600_000)
+        radio.focus(FocusChange.GAIN)
+        assertEquals(Phase.CONNECTING, radio.phase)
+        assertFalse(radio.state.needsTap)
+    }
+
+    @Test fun oneTapIsEnoughWhenNothingExplainsTheLoss() {
+        interruptedByNobody()
+        radio.advance(60_000)
+        radio.play()
+        assertEquals(1, requests())
+        assertEquals(Phase.CONNECTING, radio.phase)
+        assertFalse(radio.state.needsTap)
+    }
+
+    @Test fun afterARefusedTapTheDriverCanTapAgain() {
+        interruptedByNobody()
+        radio.advance(60_000)
+        radio.focusAnswer = FocusAnswer.FAILED
+        radio.play()
+        radio.advance(60_000)
+        assertEquals(1, requests())
+        assertTrue(radio.state.needsTap)
+    }
+
+    @Test fun aTapThatShowsACallWaitsForItsEnd() {
+        interruptedByNobody()
+        radio.advance(60_000)
+        radio.inCall = true
+        radio.play()
+        assertFalse(radio.state.needsTap)
+        radio.advance(60_000)
+        assertEquals(0, requests())
+        radio.inCall = false
+        radio.advance(16_000)
+        assertEquals("the call explains the loss", 1, requests())
+    }
+
+    @Test fun aLateSignExplainsTheLossToo() {
+        interruptedByNobody()
+        radio.advance(60_000)
+        radio.voice(other = true)
+        assertFalse(radio.state.needsTap)
+        radio.advance(60_000)
+        assertEquals(0, requests())
+        radio.voice()
+        radio.advance(11_000)
+        assertEquals(1, requests())
+    }
+
+    @Test fun eachLossNeedsItsOwnSign() {
+        interrupted()
+        radio.advance(16_000)
+        radio.send(RadioEvent.PlayerReady)
+        assertEquals(Phase.PLAYING, radio.phase)
+        radio.focus(FocusChange.LOSS_TRANSIENT)
+        radio.advance(60_000)
+        assertEquals(1, requests())
+        assertTrue(radio.state.needsTap)
+    }
+
+    @Test fun aDelayedStartThatNothingExplainsIsLeftToTheDriver() {
+        radio.focusAnswer = FocusAnswer.DELAYED
+        radio.play()
+        radio.advance(3_600_000)
+        assertEquals(1, requests())
+        assertTrue(radio.state.needsTap)
     }
 
     /** 5 s until our own player is closed, one second for that, and then 10 s without any sound. */
@@ -61,6 +198,8 @@ class RecoveryTest {
     @Test fun aRequestThatIsOnlyDelayedDoesNotStaySilentForEver() {
         radio.focusAnswer = FocusAnswer.DELAYED
         radio.play()
+        radio.voice(other = true)
+        radio.voice()
         radio.focusAnswer = FocusAnswer.GRANTED
         radio.advance(11_000)
         assertEquals(Phase.CONNECTING, radio.phase)

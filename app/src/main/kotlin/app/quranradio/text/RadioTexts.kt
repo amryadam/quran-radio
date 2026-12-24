@@ -49,8 +49,8 @@ class RadioTexts private constructor(
     val play get() = this[R.string.play]
     val stop get() = this[R.string.stop]
 
-    /** The large button is Play when the radio is not wanted, and while it waits for CarPlay music. */
-    fun offersPlay(state: RadioState) = !state.wanted || state.phase == Phase.YIELDED
+    /** The large button is Play when the radio is not wanted, while it waits for CarPlay music, and when it needs a tap. */
+    fun offersPlay(state: RadioState) = !state.wanted || state.phase == Phase.YIELDED || state.needsTap
 
     fun state(state: RadioState): String = this[
         when (state.phase) {
@@ -66,6 +66,7 @@ class RadioTexts private constructor(
             Phase.INTERRUPTED -> when {
                 state.callMutes -> R.string.state_paused_call
                 state.guidanceMutes -> R.string.state_paused_directions
+                state.needsTap -> R.string.state_needs_tap
                 else -> R.string.state_paused
             }
             Phase.RETRYING -> R.string.state_retrying
@@ -84,6 +85,7 @@ class RadioTexts private constructor(
         Phase.INTERRUPTED -> when {
             state.callMutes -> R.string.short_paused_call
             state.guidanceMutes -> R.string.short_paused_directions
+            state.needsTap -> R.string.short_needs_tap
             else -> null
         }
         Phase.RETRYING -> R.string.short_retrying

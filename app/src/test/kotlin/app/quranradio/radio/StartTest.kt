@@ -329,4 +329,33 @@ class StartTest {
             assertEquals(Phase.WAITING_FOR_QUIET, fresh.phase)
         }
     }
+
+    /** A ringtone or an alarm is a sound that Android shows, so it has the same rule as another app. */
+    @Test fun aPlayerOfAnotherKindHoldsAnAutomaticStartBack() {
+        radio.play(StartKind.AUTOMATIC, voice = VoiceSnapshot(other = true))
+        assertEquals(Phase.WAITING_FOR_QUIET, radio.phase)
+        radio.advance(20_000)
+        assertTrue(radio.done().isEmpty())
+        radio.voice()
+        radio.advance(1_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+        val endless = FakeRadio()
+        endless.play(StartKind.AUTOMATIC, voice = VoiceSnapshot(other = true))
+        endless.advance(60_000)
+        assertEquals(EndReason.OTHER_APP, endless.state.end)
+    }
+
+    @Test fun aPlayerOfAnotherKindDoesNotHoldTheDriverBack() {
+        radio.play(voice = VoiceSnapshot(other = true))
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    /** DiPlay keeps its music track and its navigation track open, and fills them with silence. */
+    @Test fun diPlaysOpenButSilentTracksDoNotHoldTheStartWithTheCarBackForEver() {
+        radio.musicActive = true
+        val silent = VoiceSnapshot(guidance = true, media = true)
+        radio.play(StartKind.AUTOMATIC, access(carPlayPresent = true), silent)
+        radio.advance(31_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
 }
