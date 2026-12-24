@@ -22,7 +22,8 @@ Nobody can make this key again, also not GitHub or Google.
 Without it, every user must remove the app and install a new one by hand, and loses the settings and permissions.
 
 - `tools/make-key.sh` makes it once.
-  It asks for a password and never replaces a key that exists.
+  It saves a random password beside the key, and never replaces a key that exists.
+  So the folder alone is enough to sign, and must stay private.
 - The key and its passwords are in the folder `.quran-radio` of the owner's home folder, outside every repository.
 - Keep a backup of that folder in a second safe place.
 - The key never goes to GitHub, also not as a secret of a workflow.
