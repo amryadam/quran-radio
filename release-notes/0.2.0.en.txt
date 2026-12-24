@@ -1,0 +1,5 @@
+The radio is back one second after CarPlay music, because it keeps loading during the pause.
+The app opens when the car starts.
+The button, the picture and the texts stand on one line.
+Prayer times also work without GPS, from the approximate place of the internet connection.
+It uses less of the processor.

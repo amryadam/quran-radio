@@ -39,8 +39,8 @@ android {
         applicationId = "app.quranradio"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // A car clock earlier than this day is not set yet.
         buildConfigField("long", "BUILD_EPOCH_DAY", "${LocalDate.now().toEpochDay()}L")
         buildConfigField("String", "UPDATE_REPOSITORY", "\"\"") // a debug build has another key, so nothing could update it
