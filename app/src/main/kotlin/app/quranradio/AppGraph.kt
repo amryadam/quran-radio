@@ -47,6 +47,7 @@ import app.quranradio.update.ApkCheck
 import app.quranradio.update.SessionInstaller
 import app.quranradio.update.UpdateApi
 import app.quranradio.update.UpdateSchedule
+import app.quranradio.update.UpdateSource
 import app.quranradio.update.Updates
 import app.quranradio.usage.StoredUsageMeter
 import app.quranradio.usage.eachMinuteWhile
@@ -85,6 +86,7 @@ class AppGraph(
     testPlayer: StreamPlayer? = null,
     testSchedule: ScheduleSource? = null,
     testPictures: PictureSource? = null,
+    testUpdates: UpdateSource? = null,
     updateRepository: String = BuildConfig.UPDATE_REPOSITORY,
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -146,7 +148,7 @@ class AppGraph(
     /** Null while no repository is set in gradle.properties. */
     val updates: Updates? = updateRepository.ifEmpty { null }?.let { repository ->
         Updates(
-            source = UpdateApi(UpdateApi.releasesOf(repository), usage::addBytes),
+            source = testUpdates ?: UpdateApi(UpdateApi.releasesOf(repository), usage::addBytes),
             folder = File(cache, "update"),
             saved = savedValues(context, "update"),
             scope = scope,
