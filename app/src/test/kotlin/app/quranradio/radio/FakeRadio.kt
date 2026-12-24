@@ -37,6 +37,10 @@ class FakeRadio(online: Boolean = true) {
     private var open = false
     private var silenced = false
 
+    /** The stream is loaded without a sound, worked out from the actions alone. */
+    var ready = false
+        private set
+
     /** Told of each event before it is worked through, and again when everything that follows from it is done. */
     var beforeEvent: (RadioEvent) -> Unit = {}
     var afterEvent: () -> Unit = {}
@@ -65,8 +69,16 @@ class FakeRadio(online: Boolean = true) {
                 is RadioAction.Connect -> {
                     open = true
                     silenced = false
+                    ready = false
                 }
-                RadioAction.Disconnect -> open = false
+                RadioAction.Hold -> {
+                    open = false
+                    ready = true
+                }
+                RadioAction.Disconnect -> {
+                    open = false
+                    ready = false
+                }
                 is RadioAction.SetMuted -> silenced = action.muted
                 else -> Unit
             }

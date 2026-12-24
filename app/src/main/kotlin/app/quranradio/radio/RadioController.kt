@@ -97,6 +97,7 @@ class RadioController(
         when (action) {
             is RadioAction.Connect -> player.connect(action.source)
             is RadioAction.SetMuted -> player.setMuted(action.muted)
+            RadioAction.Hold -> player.hold()
             RadioAction.Disconnect -> player.disconnect()
             RadioAction.RequestFocus -> dispatch(RadioEvent.FocusResult(focus.request()))
             RadioAction.AbandonFocus -> focus.abandon()

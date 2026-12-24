@@ -7,6 +7,7 @@ import app.quranradio.radio.RadioAction.CheckSound
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
 import app.quranradio.radio.RadioAction.EndService
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.Log
 import app.quranradio.radio.RadioAction.PauseCarPlay
 import app.quranradio.radio.RadioAction.RequestFocus
@@ -25,6 +26,7 @@ class RadioMachine {
         const val SESSION_NEAR_LOSS_MS = 3_000L
         const val CALL_END_MS = 5_000L
         const val QUIET_MS = 5_000L
+        const val COME_BACK_MS = 2_000L
         const val CARPLAY_PAUSE_MS = 3_000L
         const val GUIDANCE_LIMIT_MS = 30_000L
         const val MUTE_LIMIT_MS = 30_000L
@@ -102,6 +104,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             wanted = true,
             start = event.kind,
             online = s.online,
+            held = s.held,
             sessions = event.sessions,
             voice = event.voice,
             inCall = s.inCall,
@@ -169,20 +172,23 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     /** The voice reports its own end, but the audio mode sends no event and is looked at when the 5 s end. */
     private fun watchForCallEnd() {
         if (s.callEndIsDue) {
-            val passed = nowMs - (s.callGoneSinceMs ?: nowMs)
-            start(Timer.CALL_END, (RadioMachine.CALL_END_MS - passed).coerceAtLeast(0))
+            start(Timer.CALL_END, untilCallEnd)
+            if (s.focus == Focus.HELD && s.player == PlayerPhase.IDLE && !s.held) hold()
         } else {
             cancel(Timer.CALL_END)
         }
     }
 
+    private val untilCallEnd: Long
+        get() = (RadioMachine.CALL_END_MS - (nowMs - (s.callGoneSinceMs ?: nowMs))).coerceAtLeast(0)
+
     private fun automaticStart(musicActive: Boolean) {
         when {
             s.sessions.access && s.sessions.carPlayPlaying -> yieldToCarPlay()
             // The way back from CarPlay music led through a time without internet. The same rule still holds.
-            s.afterCarPlay && s.sessions.access && (musicActive || otherSound(musicActive)) -> {
+            s.afterCarPlay && s.sessions.access && otherSound(musicActive) -> {
                 s = s.copy(gate = Gate.CARPLAY_MUSIC)
-                if (s.quiet) start(Timer.QUIET, RadioMachine.QUIET_MS)
+                if (s.quiet) start(Timer.QUIET, RadioMachine.COME_BACK_MS)
             }
             otherSound(musicActive) -> {
                 s = s.copy(gate = Gate.OTHER_SOUND)
@@ -196,10 +202,14 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     private fun otherSound(musicActive: Boolean): Boolean = when {
         s.callMutes || s.guidanceMutes || s.voice.other -> true
         s.sessions.access && s.sessions.otherPlaying -> true
-        // DiPlay's open but silent track may count as active music.
-        s.sessions.access && s.sessions.carPlayPresent -> false
-        else -> musicActive
+        else -> heardMusic(musicActive)
     }
+
+    /**
+     * DiPlay's silent track counts as active music, and it stays open for about 6 s after the music.
+     * DiPlay passes on what the iPhone itself says about playing, so its session is believed instead.
+     */
+    private fun heardMusic(musicActive: Boolean) = musicActive && !(s.sessions.access && s.sessions.carPlayPresent)
 
     /** The answer to CheckSound. What it means depends on what the radio is waiting for. */
     private fun soundCheck(musicActive: Boolean, inCall: Boolean) {
@@ -332,7 +342,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
                     reclaimTimesMs = reclaims + nowMs,
                 )
                 if (s.callMutes || s.voice.other) {
-                    disconnect() // our own silent player would count as music when the radio looks again
+                    hold() // our own silent player would count as music when the radio looks again
                     goOn()
                 } else {
                     actions += RequestFocus
@@ -361,37 +371,35 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
         }
         // GUIDANCE_LIMIT goes on: a navigation voice left open must not hold the radio back by itself.
         Timer.entries.filter { it != Timer.GUIDANCE_LIMIT }.forEach(::cancel)
-        actions += Disconnect
-        actions += AbandonFocus
-        actions += Log("Waiting for CarPlay music to end")
         s = s.copy(
             start = StartKind.AUTOMATIC,
             focus = Focus.NONE,
             gate = Gate.CARPLAY_MUSIC,
             afterCarPlay = true,
-            player = PlayerPhase.IDLE,
             source = StreamSource.OFFICIAL,
-            otherStreamTried = false,
             failedRounds = 0,
             lossAtMs = null,
             resumedAtMs = null,
         )
-        if (s.quiet) start(Timer.QUIET, RadioMachine.QUIET_MS)
+        hold()
+        actions += AbandonFocus
+        actions += Log("Waiting for CarPlay music to end")
+        if (s.quiet) start(Timer.QUIET, RadioMachine.COME_BACK_MS)
     }
 
-    /** Makes a change, and starts or cancels the 5 quiet seconds when it ends or breaks the quiet. */
+    /** Makes a change, and starts or cancels the 2 quiet seconds when it ends or breaks the quiet. */
     private fun watchingQuiet(change: () -> Unit) {
         val wasQuiet = s.quiet
         change()
         if (!yielded || s.quiet == wasQuiet) return
-        if (s.quiet) start(Timer.QUIET, RadioMachine.QUIET_MS) else cancel(Timer.QUIET)
+        if (s.quiet) start(Timer.QUIET, RadioMachine.COME_BACK_MS) else cancel(Timer.QUIET)
     }
 
-    /** Our own player is closed here, so active music is always somebody else's. */
+    /** Our own player gives no sound here, so active music is always somebody else's. */
     private fun comeBackIfQuiet(musicActive: Boolean) {
         if (!s.quiet) return
-        if (s.inCall || musicActive) {
-            start(Timer.QUIET, RadioMachine.QUIET_MS)
+        if (s.inCall || heardMusic(musicActive)) {
+            start(Timer.QUIET, if (s.inCall) untilCallEnd else RadioMachine.COME_BACK_MS)
             return
         }
         closeGate()
@@ -478,6 +486,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     private fun networkAvailable() {
         val wasOnline = s.online
         s = s.copy(online = true)
+        if (s.held) actions += Hold // over the new network
         if (!s.wanted || yielded) return
         cancelStreamTimers()
         s = s.copy(source = StreamSource.OFFICIAL, otherStreamTried = false, failedRounds = 0)
@@ -490,6 +499,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
 
     private fun networkLost() {
         s = s.copy(online = false)
+        if (yielded && s.held) actions += Disconnect // it stays held, and the next network loads it again
         if (!s.wanted || yielded) return
         disconnect()
         closeGate()
@@ -497,7 +507,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     }
 
     private fun connect(source: StreamSource) {
-        s = s.copy(source = source, player = PlayerPhase.CONNECTING)
+        s = s.copy(source = source, player = PlayerPhase.CONNECTING, held = false)
         actions += Connect(source)
         startStallTimer()
     }
@@ -511,8 +521,17 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     private fun disconnect() {
         cancelStreamTimers()
         cancel(Timer.MUTE_LIMIT)
-        s = s.copy(player = PlayerPhase.IDLE)
+        s = s.copy(player = PlayerPhase.IDLE, held = false)
         actions += Disconnect
+    }
+
+    /** Ends the sound and goes on loading, so that it can come back at once. This costs as much data as playing. */
+    private fun hold() {
+        if (s.source == StreamSource.RELAY) return disconnect() // the relay has no list to go on from, it would go stale
+        cancelStreamTimers()
+        cancel(Timer.MUTE_LIMIT)
+        s = s.copy(player = PlayerPhase.IDLE, otherStreamTried = false, held = true)
+        actions += if (s.online) Hold else Disconnect
     }
 
     private fun cancelStreamTimers() {
@@ -588,10 +607,10 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
                 watchingQuiet { s = s.copy(guidanceIgnored = true) }
                 goOn()
             }
-            Timer.MUTE_LIMIT -> if (connected && !maySound) disconnect()
+            Timer.MUTE_LIMIT -> if (connected && !maySound) hold()
             Timer.RECOVERY -> if (s.gainIsDue) {
                 if (connected) { // our own silent player counts as music, so it goes first
-                    disconnect()
+                    hold()
                     start(Timer.RECOVERY, RadioMachine.SOUND_CHECK_MS)
                 } else {
                     actions += CheckSound

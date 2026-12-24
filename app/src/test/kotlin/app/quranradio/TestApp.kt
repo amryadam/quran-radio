@@ -10,6 +10,7 @@ class SilentPlayer : StreamPlayer {
     val calls = mutableListOf<String>()
     override fun connect(source: StreamSource) { calls += "connect" }
     override fun setMuted(muted: Boolean) { calls += "mute $muted" }
+    override fun hold() { calls += "hold" }
     override fun disconnect() { calls += "disconnect" }
 }
 

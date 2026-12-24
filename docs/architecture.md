@@ -102,7 +102,7 @@ A test puts a fake in its place.
 
 | Interface | Android class | Job | Active |
 | --- | --- | --- | --- |
-| `StreamPlayer` | `Media3StreamPlayer` | Connects, mutes and disconnects one stream | While connected |
+| `StreamPlayer` | `Media3StreamPlayer` | Connects, mutes, keeps ready and disconnects one stream | While connected or held |
 | `FocusGate` | `AndroidFocusGate` | Requests and gives up audio focus | While wanted |
 | `SessionWatch` | `AndroidSessionWatch` | Media sessions of other apps, and the pause for CarPlay | While wanted |
 | `VoiceWatch` | `AndroidVoiceWatch` | Calls, assistant and navigation voices | While wanted |

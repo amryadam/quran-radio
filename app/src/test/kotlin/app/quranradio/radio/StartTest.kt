@@ -6,6 +6,7 @@ import app.quranradio.radio.FakeRadio.Companion.noAccess
 import app.quranradio.radio.RadioAction.AbandonFocus
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.PauseCarPlay
 import app.quranradio.radio.RadioAction.RequestFocus
 import app.quranradio.radio.RadioAction.SendPauseKey
@@ -94,7 +95,7 @@ class StartTest {
         radio.advance(3_000)
         assertEquals(Phase.YIELDED, radio.phase)
         assertTrue(radio.state.pauseFailed)
-        assertEquals(listOf(PauseCarPlay, Disconnect, AbandonFocus), radio.done())
+        assertEquals(listOf(PauseCarPlay, Hold, AbandonFocus), radio.done())
         radio.carPlayPauses()
         radio.advance(5_000)
         assertEquals(Phase.CONNECTING, radio.phase)
