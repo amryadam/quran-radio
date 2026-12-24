@@ -93,7 +93,7 @@
     <string name="unofficial">Unofficial app, not connected to the broadcaster</string>
     <string name="free_software">Free software under the GNU General Public License, version 3. It comes with no warranty</string>
     <string name="source_code">Source code: %1$s</string>
-    <string name="licences">Also inside: AndroidX, Media3, Kotlin, coroutines, kotlinx-datetime, Okio, Guava and JSpecify (Apache 2.0), adhan2 (MIT), Protocol Buffers (BSD), IBM Plex Sans Arabic (OFL 1.1)</string>
+    <string name="licences">Also inside: AndroidX, Media3, Kotlin, coroutines, kotlinx-datetime, kotlinx-serialization, atomicfu, JetBrains annotations, Okio, Guava and JSpecify (Apache 2.0), adhan2 (MIT), Protocol Buffers (BSD), IBM Plex Sans Arabic (OFL 1.1)</string>
     <string name="update_available">Update available</string>
     <string name="up_to_date">Up to date</string>
     <string name="never_checked">Not checked for updates yet</string>

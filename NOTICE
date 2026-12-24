@@ -11,8 +11,11 @@ IBM Plex Sans Arabic, SIL Open Font License 1.1
 AndroidX, Jetpack Compose and Media3, Apache License 2.0
   https://github.com/androidx/androidx and https://github.com/androidx/media
 
-Kotlin, kotlinx.coroutines, kotlinx-datetime and atomicfu, Apache License 2.0
+Kotlin, kotlinx.coroutines, kotlinx-datetime, kotlinx-serialization-core and atomicfu, Apache License 2.0
   https://github.com/JetBrains/kotlin and https://github.com/Kotlin
+
+JetBrains Java annotations, Apache License 2.0
+  https://github.com/JetBrains/java-annotations
 
 Okio, Apache License 2.0
   https://github.com/square/okio
