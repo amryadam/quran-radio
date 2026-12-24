@@ -62,7 +62,7 @@ class Media3StreamPlayer(
         val ready = held && source == StreamSource.OFFICIAL && player.playbackState != Player.STATE_IDLE // idle: it failed
         letGo()
         player.volume = 1f
-        if (!ready) load(player, source)
+        if (ready) player.seekToDefaultPosition() else load(player, source) // the live sound is already loaded
         player.play()
     }
 

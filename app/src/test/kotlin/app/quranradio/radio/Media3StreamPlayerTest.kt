@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import app.quranradio.eventually
@@ -118,6 +119,24 @@ class Media3StreamPlayerTest {
         Thread.sleep(300)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("the stream was loaded again", 1, connections.get())
+    }
+
+    /** The last jump while it was held can be 10 s old. */
+    @Test fun aHeldStreamGoesOnWithTheLiveSound() {
+        serve()
+        local.hold()
+        eventually { connections.get() == 1 }
+        val jumps = mutableListOf<Int>()
+        local.player!!.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                old: Player.PositionInfo, new: Player.PositionInfo, reason: Int,
+            ) {
+                jumps += reason
+            }
+        })
+        local.connect(StreamSource.OFFICIAL)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(Player.DISCONTINUITY_REASON_SEEK), jumps)
     }
 
     @Test fun holdingAPlayingStreamKeepsItsConnection() {
