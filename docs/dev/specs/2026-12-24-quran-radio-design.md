@@ -77,7 +77,7 @@ Everything else in this spec is our assumption.
 |---|---|---|
 | 1 | The radio waits for 5 quiet seconds after CarPlay music before it comes back. It does not come back after another app, such as the car's own FM radio, because Android does not always say when that app has ended. | The wait changes, or a rule for other apps must be designed with a guard against unexpected sound. |
 | 2 | Programme details come from the schedule the broadcaster's own site uses, which is not a documented public service. | The app shows no programme, next programme or daily list. The date, prayer times, live state and data use remain. |
-| 3 | Prayer times use the car's GPS position, kept on the device. | The app shows no prayer times, and the location permission is removed. |
+| 3 | Prayer times use the car's GPS position, or else the approximate place of its internet connection. Both are kept on the device. | The app shows no prayer times, and the location permission is removed. |
 | 4 | Cairo is the only station. | A station list, a station picker and a schedule source for each station must be designed. |
 | 5 | There are three widgets: "Play" (2x1), "On air" (4x2) and "Prayer times" (4x2). | The widget list changes. The rest of the app does not. |
 | 6 | The main screen shows the broadcaster's picture of the programme. It is loaded only while that screen is open. | The picture is left out, and the text takes its place. |
@@ -392,6 +392,7 @@ Objects are connected by hand in the `Application` class; there is no dependency
 | `CairoTime` | Converts between Cairo wall time and real time with its own rule. |
 | `PrayerCalculator` | Calculates prayer times on the device. |
 | `CarPosition` | Gets and keeps the last position. |
+| `PlaceSearch` | Asks for the approximate place of the internet connection, for a car without GPS. |
 | `UsageMeter` | Counts listening time and data. |
 | `PictureStore` | Loads, shrinks and keeps the picture of a programme. |
 | `WidgetPublisher` | Draws the three widgets when something shown changes. |
@@ -1326,8 +1327,33 @@ The app turns the results into the car's local time.
   This does not switch the GPS on.
 - **Assumption:** if the kept position is older than 24 hours and the screen is open, the app asks GPS for one new position and waits at most 60 seconds.
 - **Assumption:** the kept position is rounded to 0.01 degrees, about 1 km, which is close enough for prayer times.
-- "About" shows when the position was last updated.
+- The user reported on 24 December that the car has no GPS.
+  So the open screen asks at the same time for the approximate place of the internet address, under the same permission and the same 24 hours.
+- A position from the GPS always replaces an approximate one.
+  An approximate one replaces only a GPS position that is older than 24 hours.
+- The answer is refused if its numbers are not a real place, or if its time zone has another UTC offset now than the car's zone.
+  A phone abroad or a VPN gives a place far away, and wrong prayer times are worse than none.
+- After a failure the app asks again only at the next opening of the screen, or when internet comes back while it is open.
+- "About" shows when the position was last updated, and for an approximate one that it comes from the internet connection, with the city.
 - The position never leaves the device.
+  The service sees the internet address, as every server does.
+
+```http
+GET /v1/ip/geo.json HTTP/1.1
+Host: get.geojs.io
+User-Agent: QuranRadio/1.0
+```
+
+The parts of the answer that the app reads:
+
+```json
+{
+  "city": "Riyadh",
+  "latitude": "24.7136",
+  "longitude": "46.6753",
+  "timezone": "Asia/Riyadh"
+}
+```
 
 ## Look
 
@@ -1499,7 +1525,7 @@ Two columns of rows, or one column below 600 dp in width.
 
 - One large card with the version, and with the update as described in [Updates](#updates).
 - "Event log": show, clear.
-- "Sources and licences": where sound and schedule come from, that the app is unofficial, the licence and that there is no warranty, the address of the source code, and every licence text.
+- "Sources and licences": where sound, schedule and the approximate place come from, that the app is unofficial, the licence and that there is no warranty, the address of the source code, and every licence text.
   All of it works without internet.
 - The note on the Hijri date, and the time of the last position.
 
@@ -1771,6 +1797,9 @@ Small widgets say these states in fewer words:
 | Also inside: AndroidX, Media3, Kotlin, coroutines, kotlinx-datetime, Okio, Guava and JSpecify (Apache 2.0), adhan2 (MIT), Protocol Buffers (BSD), IBM Plex Sans Arabic (OFL 1.1) | يحتوي أيضًا على: AndroidX وMedia3 وKotlin وcoroutines وkotlinx-datetime وOkio وGuava وJSpecify (Apache 2.0)، وadhan2 (MIT)، وProtocol Buffers (BSD)، وIBM Plex Sans Arabic (OFL 1.1) |
 | Sources and licences | المصادر والتراخيص |
 | Last position: %1$s | آخر تحديد للموقع: %1$s |
+| Last position: %1$s. Approximate, from the internet connection | آخر تحديد للموقع: %1$s. موقع تقريبي من اتصال الإنترنت |
+| Last position: %1$s, near %2$s. Approximate, from the internet connection | آخر تحديد للموقع: %1$s، قرب %2$s. موقع تقريبي من اتصال الإنترنت |
+| Approximate position from the internet connection: geojs.io. It sees the internet address, as every website does | الموقع التقريبي من اتصال الإنترنت: geojs.io. ترى هذه الخدمة عنوان الإنترنت كما يراه أي موقع |
 | %1$s MB | %1$s م.ب |
 | %1$s GB | %1$s غ.ب |
 
@@ -2103,7 +2132,7 @@ Everything that can fail comes before the tag, because a public tag cannot be ta
 | Settings | DataStore, file `settings` | Until changed |
 | "Wanted" with the boot count, and the last boot handled | DataStore, file `radio` | Overwritten |
 | Data used this month | DataStore, file `usage` | Reset each month |
-| Rounded position and its time | DataStore, file `position` | Overwritten |
+| Rounded position and its time, and for an approximate one its mark and city | DataStore, file `position` | Overwritten |
 | Schedule lists as received | `files/schedule/<date>.json` | Until older than yesterday |
 | Pictures of programmes | Cache folder, at most 8 MB | Until pushed out or the car clears the cache |
 | Last check for updates, and the note for a restart | DataStore, file `update` | Overwritten |
@@ -2131,7 +2160,7 @@ Android backup is off, so none of this is copied to a cloud account.
 Sound: mode 0, music true, call or assistant false, guidance false, CarPlay present, not playing, other app playing false
 ```
 
-- It never holds an address, a token, a title or the position.
+- It never holds an address, a token, a title, the position or a city.
 - It is written when something happens, and once a minute while the radio plays: "Still playing, 42 min, 111 MB".
 
 ### What leaves the device
@@ -2142,6 +2171,7 @@ Sound: mode 0, music true, call or assistant false, guidance false, CarPlay pres
 | `radiojar.com` | Relay stream | An ordinary request, partly over plain HTTP |
 | `api.misrquran.gov.eg` | Schedule | A date |
 | The host named in the schedule | Picture of the programme, only while the main screen is open | An ordinary request |
+| `get.geojs.io` | Approximate place of the internet connection, only while the screen is open and with the location permission | An ordinary request |
 | `github.com`, `*.githubusercontent.com` | Check for updates and download | An ordinary request, without a token |
 
 Each of them sees the internet address of the car's connection, as with any website.
@@ -2263,6 +2293,7 @@ githubRepository=amryadam/quran-radio
 | Schedule parser | An invented full day of 127 programmes with the shape of a real one, and an empty day |
 | Schedule parser, bad input | Missing, blank and `"null"` text, CRLF, wrong times, overlap, wrong day, broken JSON |
 | Prayer times | The check below |
+| Approximate place | Broken and hostile answers, another time zone, a late answer, lost internet, and which position wins |
 | Hijri date | 24 December 2026 is 15 Rajab 1448, and 8 February 2027 is 1 Ramadan 1448 |
 | Steady volume | Generated tones: quiet is raised, loud is lowered, silence stays unchanged, nothing exceeds full scale |
 | Boot rules, storage | Robolectric with API 28 |
@@ -2323,7 +2354,7 @@ None of these was done for this spec.
 | 10 | The schedule loads over the car's connection | No programme details, or only the saved ones. |
 | 11 | The three widgets show and resize in the home screen app, the countdown runs with the radio stopped, and the prayer widget is right after midnight | Adjust the layouts or sizes. |
 | 12 | Screen density, text size and touch size | Adjust the layout. |
-| 13 | GPS position and Hijri date work on this firmware | That detail is hidden. |
+| 13 | GPS position and Hijri date work on this firmware. The car has no GPS, so the approximate place must give prayer times | That detail is hidden. |
 | 14 | A long drive, watching for the freeze | Read the event log, look for missing minutes, then switch off "Start with the car" and compare. |
 | 15 | The app and the widgets follow the car between day and night. Through a tunnel once with the app open and once with the widgets, sound on | The driver chooses "Light" or "Dark". |
 | 16 | The picture of the programme loads, and only on the main screen | The space stays free for the text. |
@@ -2415,7 +2446,7 @@ None needs an answer before the work starts.
 | Android may never say that a short interruption is over | Ask again after 10 silent seconds, always |
 | A call that only the audio mode shows has no end that Android reports | It is over when the mode was normal for 5 s |
 | No Asr rule was given | Standard Asr |
-| No rule for when the position is refreshed | Last known position, and one GPS request at most when the screen is open |
+| No rule for when the position is refreshed | Last known position, and one request to the GPS and one for the approximate place when the screen opens |
 | The schedule was loaded only while the radio is wanted | Opening the screen also loads it |
 | No retry times for the schedule | 1, 5, 15, then 60 minutes |
 | A 76 dp button may not fit a widget one cell high | The whole compact widget is the button |

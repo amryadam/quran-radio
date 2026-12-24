@@ -157,4 +157,7 @@
         <item>Dhu al-Qadah</item>
         <item>Dhu al-Hijjah</item>
     </string-array>
+    <string name="last_place">Last position: %1$s. Approximate, from the internet connection</string>
+    <string name="last_place_near">Last position: %1$s, near %2$s. Approximate, from the internet connection</string>
+    <string name="place_source">Approximate position from the internet connection: geojs.io. It sees the internet address, as every website does</string>
 </resources>
