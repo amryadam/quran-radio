@@ -13,13 +13,16 @@ class SilentPlayer : StreamPlayer {
     override fun disconnect() { calls += "disconnect" }
 }
 
-/** The real app without the three parts that reach the internet. robolectric.properties gives it to every test. */
+/** The real app without the four parts that reach the internet. robolectric.properties gives it to every test. */
 open class TestApp : QuranRadioApp() {
     val player = SilentPlayer()
 
+    /** What the service for the approximate place says. */
+    @Volatile var place: () -> String = { throw IOException("no internet") }
+
     protected fun graph(updateRepository: String, updates: UpdateSource? = null) = AppGraph(
-        this, player, { throw IOException("no internet") }, { throw IOException("no internet") }, updates,
-        updateRepository,
+        this, player, { throw IOException("no internet") }, { throw IOException("no internet") }, { place() },
+        updates, updateRepository,
     )
 
     override fun newGraph() = graph(updateRepository = "")

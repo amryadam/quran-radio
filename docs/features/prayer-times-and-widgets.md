@@ -6,10 +6,15 @@ They share one document because the prayer widget is the reason for the only ala
 ## Invariants
 
 - Prayer times are calculated on the device, and the position never leaves it.
+- The approximate place comes from the internet address, which the asked service sees, as every server does.
+  Nothing else about the car is sent.
 - Without a position there are no prayer times.
   Cairo is never used in its place.
 - The app asks for the location only after a tap on "Show prayer times", and never at the car start.
+  That permission counts for both ways to a position, so without it the internet is not asked either.
 - The GPS is switched on only while the app is open, for at most 60 s.
+- A position from the GPS that is younger than 24 hours is never replaced by an approximate one.
+- The event log never says where the car is, also not the city.
 - The position is kept rounded to 0.01 degrees, about 1 km.
 - Play and Stop on a widget are two different actions, so an old widget never does the opposite of its label.
 - Old programme data never stays on a widget while the radio is stopped or waits for CarPlay music.
@@ -46,9 +51,60 @@ They share one document because the prayer widget is the reason for the only ala
 
 - The last known GPS position is read when the radio starts and when the app opens.
   This does not switch the GPS on.
-- If there is no position, or it is older than 24 hours, the open app asks the GPS for one new position.
+- If there is no position, or it is older than 24 hours, the open app asks for one new position.
+  It asks the GPS and the internet at the same time.
+- "Finding the car's position" is shown until the first of the two answers.
+  The GPS may go on after it, because its answer is better.
 - A position that is dated in the future counts as old.
-- A car without GPS, or a permission that was taken away, only means that there is no new position.
+- A permission that was taken away only means that there is no new position.
+- The calculation and the widgets do not know which way a position came.
+  Only the About page says it, with the name of the city.
+
+### The approximate place
+
+A car without GPS would never have prayer times.
+`PlaceApi` therefore asks a public service where the internet connection is, which is right to some tens of kilometres.
+
+```http
+GET /v1/ip/geo.json HTTP/1.1
+Host: get.geojs.io
+User-Agent: QuranRadio/1.0
+```
+
+| Limit | Value |
+| --- | --- |
+| Host | This one only, over HTTPS, and no redirect is followed |
+| Time | 5 s to connect and for each part, about 10 s for the whole answer |
+| Size | 4 KB |
+
+`PlaceSearch` decides when it is asked:
+
+- At once when the screen opens and a position is needed, if there is internet.
+- After a failure only when other internet comes while the screen is open, or when the screen opens again.
+  It never repeats a try by itself.
+- After a success not for 24 hours.
+- When the screen closes, a late answer is thrown away.
+
+`placeFrom` does not trust the answer.
+It takes a place only if all of this is true:
+
+- Both numbers are plain, in range, and not 0 and 0.
+- Its time zone has the same offset from UTC at this moment as the zone of the car.
+  A phone abroad and a VPN give a place far away, and wrong prayer times are worse than none.
+
+The name of the city may be missing.
+It is kept without signs that cannot be seen, and with at most 40 characters.
+
+### Which position wins
+
+| Kept now | A position from the GPS | An approximate place |
+| --- | --- | --- |
+| Nothing | Is kept | Is kept |
+| From the GPS, younger than 24 hours | Is kept if it is newer | Is ignored |
+| From the GPS, older | Is kept if it is newer | Is kept |
+| Approximate | Is kept if it is newer or younger than 24 hours | Is kept, and asked for only after 24 hours |
+
+A saved position without the mark "approximate" counts as one from the GPS.
 
 ## The three widgets
 

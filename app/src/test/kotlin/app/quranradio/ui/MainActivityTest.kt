@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_DENIED
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.provider.Settings
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
+import app.quranradio.TestApp
+import app.quranradio.eventually
 import app.quranradio.graph
 import app.quranradio.onMain
 import app.quranradio.picture.PictureStore
@@ -27,6 +30,7 @@ import app.quranradio.settings.AppLanguage
 import app.quranradio.testContext
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.util.ReflectionHelpers
 
 /** The real app without a network. */
@@ -117,6 +122,26 @@ class MainActivityTest {
             assertNull(refuse(scenario, mayAskAgain = false, hasPage = false))
             onMain { assertTrue("no page for the settings" in context.graph.log.read()) }
             compose.onNodeWithText("Show prayer times").assertIsDisplayed()
+            scenario.onActivity { it.finish() }
+        }
+    }
+
+    /** The car of the user: no GPS, and the internet comes a little later than the screen. */
+    @Test fun withoutAGpsTheInternetGivesThePrayerTimes() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(context.getSystemService(LocationManager::class.java))
+            .setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        val zone = ZoneId.systemDefault().id
+        (context as TestApp).place =
+            { """{"city":"Riyadh","latitude":"24.7136","longitude":"46.6753","timezone":"$zone"}""" }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Show prayer times").assertIsDisplayed()
+            val callbacks = shadowOf(context.getSystemService(ConnectivityManager::class.java)).networkCallbacks
+            scenario.onActivity { callbacks.toList().forEach { it.onAvailable(ShadowNetwork.newInstance(77)) } }
+            eventually { context.graph.position.position.value != null }
+            compose.onNodeWithText("Show prayer times").assertDoesNotExist()
+            compose.onNodeWithText("in ", substring = true).assertIsDisplayed()
+            assertTrue("after the answer nothing listens any longer", callbacks.isEmpty())
             scenario.onActivity { it.finish() }
         }
     }
