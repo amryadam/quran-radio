@@ -56,6 +56,8 @@ The schedule is looked after only while the radio is wanted or the app is open.
   Tomorrow's list is therefore loaded again when it becomes today's.
 - After a failure the next try comes after 1, 5, 15 and then every 60 minutes.
 - A day that is not published is asked for again after 60 minutes.
+- A new list day ends every wait, so at 01:00 in Cairo both lists are asked for at once.
+- The result of the last try is kept for each date, and it is said while the date is asked for again.
 - While the radio waits for internet, the saved lists are read once.
 - Yesterday's list stays for the dial, and older ones are deleted.
 - A list is written to a second file and then renamed, so a half-written list is never read.
