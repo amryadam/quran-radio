@@ -26,7 +26,7 @@ class RadioMachine {
         const val SESSION_NEAR_LOSS_MS = 3_000L
         const val CALL_END_MS = 5_000L
         const val QUIET_MS = 5_000L
-        const val COME_BACK_MS = 1_000L
+        const val COME_BACK_MS = 500L
         const val TAKING_TURNS_MS = 30_000L // instead, after three short returns
         const val CARPLAY_PAUSE_MS = 3_000L
         const val GUIDANCE_LIMIT_MS = 30_000L
@@ -397,7 +397,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             return if (takingTurns) RadioMachine.TAKING_TURNS_MS else RadioMachine.COME_BACK_MS
         }
 
-    /** Makes a change, and starts or cancels the quiet second when it ends or breaks the quiet. */
+    /** Makes a change, and starts or cancels the quiet time when it ends or breaks the quiet. */
     private fun watchingQuiet(change: () -> Unit) {
         val wasQuiet = s.quiet
         change()

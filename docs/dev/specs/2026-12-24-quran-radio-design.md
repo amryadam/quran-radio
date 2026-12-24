@@ -75,7 +75,7 @@ Everything else in this spec is our assumption.
 
 | # | We assumed | If the answer is no |
 |---|---|---|
-| 1 | The radio waits for 1 quiet second after CarPlay music before it comes back. It does not come back after another app, such as the car's own FM radio, because Android does not always say when that app has ended. | The wait changes, or a rule for other apps must be designed with a guard against unexpected sound. |
+| 1 | The radio waits for half a quiet second after CarPlay music before it comes back. It does not come back after another app, such as the car's own FM radio, because Android does not always say when that app has ended. | The wait changes, or a rule for other apps must be designed with a guard against unexpected sound. |
 | 2 | Programme details come from the schedule the broadcaster's own site uses, which is not a documented public service. | The app shows no programme, next programme or daily list. The date, prayer times, live state and data use remain. |
 | 3 | Prayer times use the car's GPS position, or else the approximate place of its internet connection. Both are kept on the device. | The app shows no prayer times, and the location permission is removed. |
 | 4 | Cairo is the only station. | A station list, a station picker and a schedule source for each station must be designed. |
@@ -299,7 +299,7 @@ A smaller cut of them would save about 0.1 MB, but the OFL then asks for another
   It only moves where media keys go.
   This is not yet tested in the car.
 - When CarPlay music really plays, the radio falls silent and waits.
-  It comes back by itself after 1 quiet second.
+  It comes back by itself after half a quiet second.
   It asks for active music only when DiPlay's session is gone, because DiPlay's silent track stays open for about 6 s after the music.
 - Navigation prompts, Siri and calls that take no focus are seen through the playback callback, which needs no permission.
 
@@ -708,7 +708,7 @@ The radio's own session and player are never counted.
 | Timer | Length | Purpose |
 |---|---|---|
 | `LOSS_CHECK` | 3 s | After a loss, how long the radio waits before it judges who plays |
-| `QUIET` | 1 s | How long all must be quiet after CarPlay music before the radio comes back. After a call its 5 s count |
+| `QUIET` | 0.5 s | How long all must be quiet after CarPlay music before the radio comes back. After a call its 5 s count |
 | `CARPLAY_PAUSE` | 3 s | How long to wait for CarPlay music to pause after the driver taps Play |
 | `GUIDANCE_LIMIT` | 30 s | A navigation voice open longer than this is taken as an open but silent stream |
 | `MUTE_LIMIT` | 30 s | A muted player pauses after this, and the stream is only kept ready |
@@ -819,19 +819,19 @@ The user wants the radio to come back when CarPlay music ends.
   This is what notices an app that plays without a session.
   DiPlay's session is believed instead, because its silent track counted as active music for 6 s after a song in the car.
 
-The last two send no event, so they are looked at each time when the 1 s ends.
+The last two send no event, so they are looked at each time when the 0.5 s end.
 The radio's own player can never count here: it is paused before the wait begins, and before each such look in the other waits.
 
 | Event | Condition | What follows |
 |---|---|---|
 | Yields | The setting "Resume after CarPlay music" is off, or access is missing | Not wanted, `CARPLAY_MUSIC`. No wait. |
-| Yields | The setting is on | `YIELDED`. If all is already quiet, starts the 1 s `QUIET` timer. |
+| Yields | The setting is on | `YIELDED`. If all is already quiet, starts the 0.5 s `QUIET` timer. |
 | Sessions or voices change | `YIELDED`, now quiet | Starts the `QUIET` timer if it is not running. |
 | Sessions or voices change | `YIELDED`, not quiet | Cancels the `QUIET` timer. |
 | `QUIET` ends | `YIELDED`, not online | Leaves the wait without asking for focus. `WAITING_FOR_INTERNET`, and the automatic rule applies when internet comes. |
 | `QUIET` ends | `YIELDED`, online | Asks for a sound check, because the audio mode sends no event on Android 9. |
 | Sound check | `YIELDED`, quiet, mode normal, no active music | Clears the gate and `pauseFailed`, notes `resumedAtMs`, requests focus and connects. |
-| Sound check | `YIELDED`, active music without DiPlay's session | Starts the 1 s `QUIET` timer again. |
+| Sound check | `YIELDED`, active music without DiPlay's session | Starts the 0.5 s `QUIET` timer again. |
 | Sound check | `YIELDED`, the mode was not normal in the last 5 s | Starts the `QUIET` timer again for the rest of the 5 s. |
 | Yields | Focus was lost less than 10 s after `resumedAtMs`, for the 3rd time in 10 minutes | From now on the `QUIET` timer lasts 30 s, until fewer than 3 are left in the last 10 minutes. The two apps do not take turns all the time, and the radio still comes back. |
 | Yields without a session that plays | An app on the phone opened CarPlay's sound | Waits until no other player with `USAGE_MEDIA` is open. If DiPlay's session plays meanwhile, the ordinary rule holds again. |
@@ -842,12 +842,12 @@ The radio's own player can never count here: it is paused before the wait begins
 | Driver taps Stop | `YIELDED` | Same as Stop in any phase. |
 
 - There is no time limit on the wait.
-  It costs the session and playback callbacks, one look every second while something sounds that sends no event, and the data of the held stream.
+  It costs the session and playback callbacks, one look every half second while something sounds that sends no event, and the data of the held stream.
 - The held stream uses as much data as playing: about 167 MB an hour, measured in the car.
   The user asked for it, so that the radio is back at once.
 - During a call the music is paused too, so the mode check matters: it is what keeps the radio out of a call in DiPlay's KX11 call mode, whose usages are hidden.
-- If the driver pauses CarPlay music to have quiet, the radio comes back after 1 second.
-- The iPhone reported no pause when a song was skipped in the car, so 1 s is enough.
+- If the driver pauses CarPlay music to have quiet, the radio comes back after half a second.
+- The iPhone reported no pause when a song was skipped in the car, so half a second is enough, as the user wished.
   It is not 0, because the music also pauses for a call or Siri, and their sound is seen a moment later.
   Stop, "Stay stopped" or the setting prevents that.
 - The radio does not come back after another app, because an app without a media session gives no sign when it ends.
@@ -2308,8 +2308,8 @@ githubRepository=amryadam/quran-radio
 |---|---|
 | State machine | Plain JUnit tests with a fake clock, at least one for each row of every table in [State machine](#state-machine) |
 | Silent CarPlay connection | Loss, then DiPlay's session appears paused: the radio goes on after 3 s. The same with the session appearing up to 3 s before the loss |
-| CarPlay music | Loss, then DiPlay's session is playing: yields, and comes back 1 s after the music ends, with the stream that was kept ready |
-| Return after CarPlay music | A new song within 1 s, a call, Siri, a prompt, another app, active music without a session, or an audio mode that was not normal in the last 5 s each hold it back. After three short returns the wait is 30 s. An app on the phone that the session does not show is waited for until its player closes. Setting off, access lost and Stop each end the wait |
+| CarPlay music | Loss, then DiPlay's session is playing: yields, and comes back 0.5 s after the music ends, with the stream that was kept ready |
+| Return after CarPlay music | A new song within 0.5 s, a call, Siri, a prompt, another app, active music without a session, or an audio mode that was not normal in the last 5 s each hold it back. After three short returns the wait is 30 s. An app on the phone that the session does not show is waited for until its player closes. Setting off, access lost and Stop each end the wait |
 | No fighting | Three reclaims in 10 minutes succeed. The 4th loss must end in `GAVE_WAY` |
 | No gain | Firmware that never gives the focus back, a long call, a call with pauses, directions in between, a refusal, a tap on Play |
 | Random histories | 6,000 of them with random music, modes, voices and sessions. The radio never sounds, starts or returns while a call or other sound is there, and always comes back once all is quiet, without any gain. The two exceptions are in [Limits that remain](#limits-that-remain) |
@@ -2375,7 +2375,7 @@ None of these was done for this spec.
 | 4 | The prompt track stops after each prompt | The radio is silent for 30 s once, and later prompts sound over it. |
 | 5 | Calls and Siri make the radio silent, the radio comes back after them, and Android's audio mode is normal when there is no call. The phone also rings for more than 30 s, once during directions | Find out what the firmware reports, and add a rule. If a ringtone cannot be told from a prompt, the 30 s become longer. |
 | 6 | Asking DiPlay's session to pause stops CarPlay music within 3 s | The driver sees "Pause CarPlay music first". |
-| 7 | The radio comes back after CarPlay music ends, not between songs, and not during a call or Siri. It waits for the car's own FM radio, and silent CarPlay sound does not keep it waiting for ever. Read from the lines `Sound:` in the event log | Change the 1 s, or switch the setting off. FM that Android cannot hear must be a known limit. |
+| 7 | The radio comes back after CarPlay music ends, not between songs, and not during a call or Siri. It waits for the car's own FM radio, and silent CarPlay sound does not keep it waiting for ever. Read from the lines `Sound:` in the event log | Change the 0.5 s, or switch the setting off. FM that Android cannot hear must be a known limit. |
 | 8 | Which boot trigger arrives, and whether the car boots or sleeps between drives | The driver starts the radio with the widget. |
 | 9 | The relay really delivers sound | The official stream is the only source. |
 | 10 | The schedule loads over the car's connection | No programme details, or only the saved ones. |
@@ -2469,7 +2469,7 @@ None needs an answer before the work starts.
 | The saved "wanted" state can be left from an earlier drive | It is valid only for the same boot |
 | A stream that starts and fails at once would be tried without a pause | The failure count resets only after 30 s of play |
 | Browser compressors add gain that the web numbers do not list | The gain is written out: 11.0 dB and 1.1 dB |
-| The user wants the radio back after CarPlay music, but gave no details | 1 quiet second, never during a call, a guard against taking turns, a setting, and no return after other apps |
+| The user wants the radio back after CarPlay music, but gave no details | Half a quiet second, never during a call, a guard against taking turns, a setting, and no return after other apps |
 | Android may never say that a short interruption is over | Ask again after 10 silent seconds, always |
 | A call that only the audio mode shows has no end that Android reports | It is over when the mode was normal for 5 s |
 | No Asr rule was given | Standard Asr |
