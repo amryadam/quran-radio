@@ -77,7 +77,7 @@ fun HomeScreen(model: HomeModel, actions: HomeActions, picture: ImageBitmap? = n
                 ) {
                     RadioButtons(model.offersPlay, model.offersStayStopped, actions, sizes)
                     if (picture != null && sizes.pictureWidth > 0) {
-                        Picture(picture, Modifier.size(sizes.pictureWidth.dp, sizes.pictureHeight.dp))
+                        Picture(picture, Modifier.size(sizes.pictureWidth.dp, sizes.body.dp))
                     }
                     Programme(model, sizes, Modifier.weight(1f).height(sizes.body.dp))
                     Prayers(model, actions, sizes, Modifier.width((HomeSizes.PRAYERS * text.coerceAtMost(1.3f)).dp))
