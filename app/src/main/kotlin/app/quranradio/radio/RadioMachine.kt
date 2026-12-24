@@ -27,6 +27,7 @@ class RadioMachine {
         const val CALL_END_MS = 5_000L
         const val QUIET_MS = 5_000L
         const val COME_BACK_MS = 1_000L
+        const val TAKING_TURNS_MS = 30_000L // instead, after three short returns
         const val CARPLAY_PAUSE_MS = 3_000L
         const val GUIDANCE_LIMIT_MS = 30_000L
         const val MUTE_LIMIT_MS = 30_000L
@@ -188,7 +189,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             // The way back from CarPlay music led through a time without internet. The same rule still holds.
             s.afterCarPlay && s.sessions.access && otherSound(musicActive) -> {
                 s = s.copy(gate = Gate.CARPLAY_MUSIC)
-                if (s.quiet) start(Timer.QUIET, RadioMachine.COME_BACK_MS)
+                if (s.quiet) start(Timer.QUIET, comeBackMs)
             }
             otherSound(musicActive) -> {
                 s = s.copy(gate = Gate.OTHER_SOUND)
@@ -200,7 +201,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     }
 
     private fun otherSound(musicActive: Boolean): Boolean = when {
-        s.callMutes || s.guidanceMutes || s.voice.other -> true
+        s.callMutes || s.guidanceMutes || s.voice.other || (s.waitsForTrack && s.voice.media) -> true
         s.sessions.access && s.sessions.otherPlaying -> true
         else -> heardMusic(musicActive)
     }
@@ -261,7 +262,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     }
 
     private fun focusHeld() {
-        s = s.copy(focus = Focus.HELD, lossAtMs = null, afterCarPlay = false)
+        s = s.copy(focus = Focus.HELD, lossAtMs = null, afterCarPlay = false, waitsForTrack = false)
         goOn()
     }
 
@@ -315,6 +316,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
                 focus = Focus.CHECKING,
                 lossAtMs = nowMs,
                 carPlayPlayedSinceLoss = s.sessions.carPlayPlaying,
+                trackSinceLoss = s.voice.media,
             )
         }
         if (s.sessions.access) {
@@ -350,6 +352,8 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             }
             // The music took the focus and stopped again, or a call paused it, before the 3 s ended.
             s.carPlayPlayedSinceLoss && !sessions.otherPlaying -> yieldToCarPlay()
+            // An app on the phone opened CarPlay's sound, and DiPlay's session says nothing about it.
+            sessions.carPlayPresent && s.trackSinceLoss && !sessions.otherPlaying -> yieldToCarPlay(waitsForTrack = true)
             else -> finish(EndReason.OTHER_APP)
         }
     }
@@ -358,14 +362,13 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
 
     // After CarPlay music
 
-    private fun yieldToCarPlay(pauseFailed: Boolean = false) {
+    private fun yieldToCarPlay(pauseFailed: Boolean = false, waitsForTrack: Boolean = false) {
         val loss = s.lossAtMs
         val resumed = s.resumedAtMs
         val short = loss != null && resumed != null && loss - resumed < RadioMachine.SHORT_RESUME_MS
         val shortResumes = recent(s.shortResumesMs) + listOfNotNull(nowMs.takeIf { short })
-        s = s.copy(pauseFailed = pauseFailed, shortResumesMs = shortResumes)
-        val takingTurns = short && shortResumes.size >= RadioMachine.MAX_SHORT_RESUMES
-        if (takingTurns || !s.resumeAfterCarPlay || !s.sessions.access) {
+        s = s.copy(pauseFailed = pauseFailed, waitsForTrack = waitsForTrack, shortResumesMs = shortResumes)
+        if (!s.resumeAfterCarPlay || !s.sessions.access) {
             finish(EndReason.CARPLAY_MUSIC)
             return
         }
@@ -384,15 +387,22 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
         hold()
         actions += AbandonFocus
         actions += Log("Waiting for CarPlay music to end")
-        if (s.quiet) start(Timer.QUIET, RadioMachine.COME_BACK_MS)
+        if (s.quiet) start(Timer.QUIET, comeBackMs)
     }
+
+    /** Longer when the returns keep getting lost, so that two apps do not take turns all the time. */
+    private val comeBackMs: Long
+        get() {
+            val takingTurns = recent(s.shortResumesMs).size >= RadioMachine.MAX_SHORT_RESUMES
+            return if (takingTurns) RadioMachine.TAKING_TURNS_MS else RadioMachine.COME_BACK_MS
+        }
 
     /** Makes a change, and starts or cancels the quiet second when it ends or breaks the quiet. */
     private fun watchingQuiet(change: () -> Unit) {
         val wasQuiet = s.quiet
         change()
         if (!yielded || s.quiet == wasQuiet) return
-        if (s.quiet) start(Timer.QUIET, RadioMachine.COME_BACK_MS) else cancel(Timer.QUIET)
+        if (s.quiet) start(Timer.QUIET, comeBackMs) else cancel(Timer.QUIET)
     }
 
     /** Our own player gives no sound here, so active music is always somebody else's. */
@@ -421,7 +431,8 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     // Sessions and voices
 
     private fun sessionsChanged(sessions: SessionSnapshot) {
-        watchingQuiet { s = s.copy(sessions = sessions) }
+        // Once the session speaks, it also tells the end.
+        watchingQuiet { s = s.copy(sessions = sessions, waitsForTrack = s.waitsForTrack && !sessions.carPlayPlaying) }
         if (s.focus == Focus.CHECKING && sessions.carPlayPlaying) s = s.copy(carPlayPlayedSinceLoss = true)
         when (s.gate) {
             Gate.NONE -> Unit
@@ -444,6 +455,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             watchingQuiet {
                 s = s.copy(
                     voice = voice,
+                    trackSinceLoss = s.trackSinceLoss || voice.media,
                     guidanceIgnored = s.guidanceIgnored && voice.guidance,
                     inCall = s.inCall || voice.callOrAssistant,
                     callGoneSinceMs = when {

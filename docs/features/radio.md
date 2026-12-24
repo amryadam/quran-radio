@@ -123,6 +123,10 @@ A player that is gone therefore does not mean that the call is over.
         +-- CarPlay played since the loss,
         |   no other app plays ---------------> yield
         |
+        +-- CarPlay is there and a player of
+        |   music was open, no other app -----> yield until
+        |                                       it closes
+        |
         +-- anything else --------------------> give way
 ```
 
@@ -173,8 +177,12 @@ But a missing gain can also mean that somebody still holds the focus, so the rad
 - Active music is not asked while DiPlay's session is there.
   In the car its silent track stayed open for 6 s after the music, and its session passes on what the iPhone itself says.
 - There is no time limit on this wait.
-- The third return in 10 minutes that is lost again within 10 s ends the wait.
-  Otherwise two apps could take turns for ever.
+- After three returns in 10 minutes that were lost again within 10 s, the radio waits for 30 quiet seconds instead of 1.
+  Otherwise it would come and go while somebody opens one short video after the other.
+- An app on the phone, such as Twitter, can open CarPlay's sound while DiPlay's session goes on saying "paused".
+  In the car, Twitter sent plain silence for 56 s.
+  The radio then waits until no other player of music is open (`waitsForTrack`), and comes back 1 s later.
+  If the session says "playing" meanwhile, it also tells the end again.
 - The wait ends with `GAVE_WAY` when the setting "Resume after CarPlay music" is switched off or notification access is taken away.
 - If the internet is missing when the 1 s ends, the radio waits for it without asking for the focus.
   When the internet is there, it still waits for silence.
@@ -236,7 +244,7 @@ Starting a timer replaces a running one, and each one checks that it still appli
 | --- | --- | --- |
 | `LOSS_CHECK` | 3 s | Wait after a loss before judging who plays |
 | `CALL_END` | 5 s | Silence after a call or assistant, then a look at the audio mode |
-| `QUIET` | 1 s, or the rest of the 5 s after a call | Silence after CarPlay music |
+| `QUIET` | 1 s, 30 s after three short returns, or the rest of the 5 s after a call | Silence after CarPlay music |
 | `CARPLAY_PAUSE` | 3 s | Wait for CarPlay to pause |
 | `GUIDANCE_LIMIT` | 30 s | A navigation voice open longer than this is ignored |
 | `MUTE_LIMIT` | 30 s | A muted player pauses and is only kept ready |

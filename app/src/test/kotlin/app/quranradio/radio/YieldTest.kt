@@ -240,14 +240,18 @@ class YieldTest {
         radio.carPlayMusicStarts()
     }
 
-    @Test fun threeShortReturnsEndIt() {
+    /** Somebody who opens one short video after the other must not end the radio for good. */
+    @Test fun afterThreeShortReturnsItWaitsForThirtySeconds() {
         radio.yielded()
-        shortReturn()
+        repeat(3) {
+            shortReturn()
+            assertEquals(Phase.YIELDED, radio.phase)
+        }
+        radio.carPlayPauses()
+        radio.advance(29_999)
         assertEquals(Phase.YIELDED, radio.phase)
-        shortReturn()
-        assertEquals(Phase.YIELDED, radio.phase)
-        shortReturn()
-        assertEndedForCarPlay()
+        radio.advance(1)
+        assertEquals(Phase.CONNECTING, radio.phase)
     }
 
     @Test fun shortReturnsOlderThanTenMinutesDoNotCount() {
@@ -256,7 +260,9 @@ class YieldTest {
         shortReturn()
         radio.advance(600_000)
         shortReturn()
-        assertEquals(Phase.YIELDED, radio.phase)
+        radio.carPlayPauses()
+        radio.advance(1_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
     }
 
     @Test fun aReturnThatLastedTenSecondsIsNotShort() {

@@ -137,6 +137,7 @@ class InvariantTest {
                 val sessions = now.sessions
                 assertFalse("a session, $say", sessions.access && (sessions.carPlayPlaying || sessions.otherPlaying))
                 if (!reclaims) assertFalse("directions, $say", now.guidanceMutes)
+                if (now.waitsForTrack) assertFalse("an app on the phone, $say", now.voice.media)
                 val silentCarPlay = sessions.access && sessions.carPlayPresent
                 if (!reclaims && !silentCarPlay) assertFalse("music, $say", musicActive)
             }

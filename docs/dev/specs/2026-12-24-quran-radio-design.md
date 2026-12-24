@@ -437,6 +437,8 @@ data class RadioState(
     val guidanceIgnored: Boolean,       // a guidance player that is open but taken as silent
     val lossAtMs: Long?,
     val carPlayPlayedSinceLoss: Boolean, // DiPlay's session was playing at some time after the loss
+    val trackSinceLoss: Boolean,        // another player of music was open at some time after the loss
+    val waitsForTrack: Boolean,         // CarPlay sounds without saying so, until no such player is open
     val reclaimTimesMs: List<Long>,     // automatic reclaims in the last 10 minutes
     val resumeAfterCarPlay: Boolean,    // the driver's setting
     val pauseFailed: Boolean,           // CarPlay did not pause when the driver tapped Play
@@ -775,6 +777,7 @@ A return after CarPlay music that had to wait for internet keeps the stricter ru
 | `LOSS` | Access granted | Mutes at once, enters `CHECKING`, starts the 3 s check. |
 | `LOSS_CHECK` ends | All three: DiPlay's session appeared from 3 s before to 3 s after the loss, no session of any app is playing, fewer than 3 reclaims in the last 10 minutes | Requests focus again and goes on. If a call or Siri sounds, or the audio mode is not normal, it asks after that ends. |
 | `LOSS_CHECK` ends | DiPlay's session is playing | Yields, see [After CarPlay music](#after-carplay-music). |
+| `LOSS_CHECK` ends | DiPlay's session is there but has not played, another player of music was open since the loss, and no other app's session is playing | Yields until that player closes. An app on the phone opened CarPlay's sound. |
 | `LOSS_CHECK` ends | The first row does not apply, DiPlay's session played at some time since the loss, and no other app's session is playing | Yields too. The music took the focus and was paused again, by the driver or by a call. |
 | `LOSS_CHECK` ends | Any other case | Not wanted, `OTHER_APP`. |
 
@@ -830,7 +833,8 @@ The radio's own player can never count here: it is paused before the wait begins
 | Sound check | `YIELDED`, quiet, mode normal, no active music | Clears the gate and `pauseFailed`, notes `resumedAtMs`, requests focus and connects. |
 | Sound check | `YIELDED`, active music without DiPlay's session | Starts the 1 s `QUIET` timer again. |
 | Sound check | `YIELDED`, the mode was not normal in the last 5 s | Starts the `QUIET` timer again for the rest of the 5 s. |
-| Yields | Focus was lost less than 10 s after `resumedAtMs`, for the 3rd time in 10 minutes | Not wanted, `CARPLAY_MUSIC`. This stops the two apps from taking turns. |
+| Yields | Focus was lost less than 10 s after `resumedAtMs`, for the 3rd time in 10 minutes | From now on the `QUIET` timer lasts 30 s, until fewer than 3 are left in the last 10 minutes. The two apps do not take turns all the time, and the radio still comes back. |
+| Yields without a session that plays | An app on the phone opened CarPlay's sound | Waits until no other player with `USAGE_MEDIA` is open. If DiPlay's session plays meanwhile, the ordinary rule holds again. |
 | Request failed after a return | | Not wanted, `OTHER_APP`. |
 | Network lost or found | `YIELDED` | `online` changes. The held stream closes, and loads again with the next network. |
 | Setting switched off | `YIELDED` | Not wanted, `CARPLAY_MUSIC`. |
@@ -1046,7 +1050,7 @@ A connection of this listener is never used as a boot trigger.
 | Limit | Effect |
 |---|---|
 | DiPlay's own setting that switches off media-key focus is turned on | CarPlay music starts without a focus loss, and both sound. That setting must stay off, which is its default. |
-| The iPhone opens a media stream again, long after CarPlay connected, and plays nothing | DiPlay asks for focus again. Android does not say who asked, so the radio takes it for another app and stops. One tap brings it back. |
+| The iPhone opens a media stream again, long after CarPlay connected, and plays nothing | DiPlay asks for focus again, and its session says nothing. The radio is silent until that stream closes, and then comes back by itself. In the car Twitter did this for 56 s. One tap brings the radio back earlier. |
 | The car's firmware sends no gain after a call that took focus for a while | The radio asks again after 10 silent seconds, see [When a gain is missing](#when-a-gain-is-missing). |
 | A phone rings for more than 30 s, and its ringtone arrives as a navigation voice | The radio plays over the rest of the ringing. It is silent again when the call is taken. |
 | DiPlay's setting "Calls through the media output (experimental)" is on | A call then looks like CarPlay music, and the radio may come back during it. The setting must stay off. |
@@ -2305,7 +2309,7 @@ githubRepository=amryadam/quran-radio
 | State machine | Plain JUnit tests with a fake clock, at least one for each row of every table in [State machine](#state-machine) |
 | Silent CarPlay connection | Loss, then DiPlay's session appears paused: the radio goes on after 3 s. The same with the session appearing up to 3 s before the loss |
 | CarPlay music | Loss, then DiPlay's session is playing: yields, and comes back 1 s after the music ends, with the stream that was kept ready |
-| Return after CarPlay music | A new song within 1 s, a call, Siri, a prompt, another app, active music without a session, or an audio mode that was not normal in the last 5 s each hold it back. Three short returns end in `GAVE_WAY`. Setting off, access lost and Stop each end the wait |
+| Return after CarPlay music | A new song within 1 s, a call, Siri, a prompt, another app, active music without a session, or an audio mode that was not normal in the last 5 s each hold it back. After three short returns the wait is 30 s. An app on the phone that the session does not show is waited for until its player closes. Setting off, access lost and Stop each end the wait |
 | No fighting | Three reclaims in 10 minutes succeed. The 4th loss must end in `GAVE_WAY` |
 | No gain | Firmware that never gives the focus back, a long call, a call with pauses, directions in between, a refusal, a tap on Play |
 | Random histories | 6,000 of them with random music, modes, voices and sessions. The radio never sounds, starts or returns while a call or other sound is there, and always comes back once all is quiet, without any gain. The two exceptions are in [Limits that remain](#limits-that-remain) |
