@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Everything that must be good before dev is pushed. The pre-push hook runs it, because GitHub runs no test.
+set -eu
+cd "$(dirname "$0")/.."
+tools/check-public.sh
+./gradlew :app:testDebugUnitTest :app:verifyRoborazziDebug :app:lintDebug
+echo 'All checks passed.'
