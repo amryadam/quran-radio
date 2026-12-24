@@ -50,10 +50,10 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.quranradio.AppGraph
 import app.quranradio.BuildConfig
-import app.quranradio.R
 import app.quranradio.graph
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private enum class Page { HOME, TODAY, SETTINGS, ABOUT }
@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
             SettingsViewModel(
                 details = graph.detailsNow,
                 settings = graph.settings,
-                updateAvailable = flowOf(false),
+                updateAvailable = graph.updates?.state?.map { it.found != null } ?: flowOf(false),
                 accessIsGranted = graph::accessGranted,
                 log = graph.log,
             )
@@ -230,15 +230,14 @@ class MainActivity : ComponentActivity() {
     private fun About(
         back: () -> Unit,
         model: AboutViewModel = viewModel { AboutViewModel(graph.position.position, graph.log, graph::openLicence) },
+        update: UpdateViewModel = viewModel { UpdateViewModel(graph.updates) },
     ) {
         val lastPosition = model.position.collectAsStateWithLifecycle().value?.at
+        val state = update.uiState.collectAsStateWithLifecycle().value
         val texts = LocalTexts.current
-        val card = remember(texts) {
-            val version = texts.format(R.string.version, BuildConfig.VERSION_NAME)
-            UpdateCard(version, null, null, null, tap = null, strong = false, showHelp = false)
-        }
+        val card = remember(state, texts) { updateCard(state, BuildConfig.VERSION_NAME, texts) }
         val actions = AboutActions(
-            tapUpdate = {},
+            tapUpdate = update::onTap,
             openInstallPage = {
                 val page = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri())
                 open(page, model::noInstallPage)
