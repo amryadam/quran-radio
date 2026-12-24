@@ -1,0 +1,165 @@
+# Radio
+
+The state machine that decides when the radio sounds, the controller that carries it out, and the player.
+What the radio hears of other apps is in [sound-watching.md](sound-watching.md).
+
+## Invariants
+
+- The radio sounds only while it is wanted, is online, holds audio focus, waits for nothing and has no mute reason.
+- Every loss of focus silences it at once.
+  It never plays at half volume.
+- It never starts or comes back by itself during a call, an assistant or other sound that it can notice.
+  The two known exceptions are under [Limits](#limits).
+- After Stop it stays silent until the next Play or the next car start.
+- Play never stops the radio, and Stop never starts it.
+- After giving way to another app it does not come back by itself.
+- It is wanted on the disk before the first sound.
+- `RadioMachine` stays pure: no Android class, no clock, no stored state.
+- Every wait ends, or the driver can end it with Stop.
+- When the radio is no longer wanted, no timer is left.
+- Only the two addresses in `StreamSource` are used.
+  An address that they lead to carries a short-lived token and is never saved, logged or written in code.
+
+`InvariantTest` checks the first rules with 6,000 random histories.
+
+## Phases
+
+`RadioState` keeps separate facts, and `phase` is derived from them.
+The first row that is true wins.
+
+| Phase | True when | Large button |
+| --- | --- | --- |
+| `STOPPED` | Not wanted, and the driver ended it or it never started | Play |
+| `GAVE_WAY` | Not wanted, and CarPlay music or another app ended it | Play |
+| `YIELDED` | Waits for CarPlay music to end | Play |
+| `CHECKING_SOUND` | Lost the focus, and looks for 3 s who plays | Stop |
+| `WAITING_FOR_INTERNET` | Not online | Stop |
+| `PAUSING_CARPLAY` | Asked CarPlay to pause after a tap on Play | Stop |
+| `WAITING_FOR_QUIET` | An automatic start waits for other sound to end | Stop |
+| `INTERRUPTED` | A mute reason is true | Stop |
+| `RETRYING` | Both streams failed, waits for the next round | Stop |
+| `PLAYING` | The player sounds and the focus is held | Stop |
+| `CONNECTING` | Everything else | Stop |
+
+Mute reasons: the focus is away or only promised, a call or assistant, or a navigation voice that is not ignored.
+
+## Two ways to start
+
+| | Driver taps Play | Automatic (car start, restart by Android, after an update) |
+| --- | --- | --- |
+| CarPlay music plays | Asks it to pause, waits up to 3 s | Yields |
+| Another app plays | Takes the focus | Waits up to 60 s, then gives way |
+| Call or assistant | Waits without a limit | Waits. The 60 s start again while it lasts |
+| Navigation voice already open | Ignored until it goes | Counts as other sound |
+| No internet | Waits without a limit | Waits without a limit |
+
+- A start that had to wait for internet goes on by the automatic rule, even after a tap.
+  The driver may have started something else meanwhile.
+- If CarPlay does not pause within 3 s, the radio yields and says "Pause CarPlay music first".
+  A second tap then wins: it asks for the pause again and does not wait.
+- Without notification access the radio cannot see CarPlay.
+  A tap on Play then sends one ordinary pause key if music is active.
+
+## Audio focus
+
+| Event | What follows |
+| --- | --- |
+| Granted | Connects, or unmutes when nothing else mutes |
+| Delayed | `INTERRUPTED` until the gain comes |
+| Refused at a start or a return | Gives way |
+| Lost for a moment, also "may duck" | Mutes at once |
+| Gain | Unmutes, or connects again |
+| Lost for good, without notification access | Gives way |
+| Lost for good, with access | Mutes, and judges after 3 s |
+
+```text
+ focus lost for good
+        |
+        v
+ mute, wait 3 s, look at the sound
+        |
+        +-- CarPlay plays --------------------> yield
+        |
+        +-- CarPlay just connected, nobody
+        |   plays, fewer than 3 in 10 min ----> take focus back
+        |
+        +-- CarPlay played since the loss,
+        |   no other app plays ---------------> yield
+        |
+        +-- anything else --------------------> give way
+```
+
+CarPlay takes the focus when it connects, even without music.
+"Just connected" means that its session appeared at most 3 s before or after the loss.
+
+### When no gain comes
+
+Some car firmware takes the focus for a moment and never gives it back.
+When nobody can be heard any more, the radio leaves its player open for 5 s, because an ordinary gain comes at once.
+Then it closes the player, since its own muted player would count as active music.
+After 10 s in which every look found silence it asks for the focus again.
+A refusal starts the 10 s again.
+
+## CarPlay music
+
+"Yield" means: disconnect, give up the focus, stay wanted, and wait.
+
+- The radio comes back when all has been quiet for 5 s: no session plays, no call, assistant or navigation voice, a normal audio mode and no active music.
+- There is no time limit on this wait.
+- The third return in 10 minutes that is lost again within 10 s ends the wait.
+  Otherwise two apps could take turns for ever.
+- The wait ends with `GAVE_WAY` when the setting "Resume after CarPlay music" is switched off or notification access is taken away.
+- If the internet is missing when the 5 s end, the radio waits for it without asking for the focus.
+  When the internet is there, it still waits for silence.
+
+## Streams
+
+| | Official | Relay |
+| --- | --- | --- |
+| Kind | HLS | A plain stream |
+| When | First in every round | When the official one fails |
+| Counts as failed without sound after | 20 s | 8 s |
+
+- When both have failed, the next round starts after 2, 4, 8, 16 and then every 20 s.
+- 30 s of steady play reset that count.
+- The radio stays on the relay while the relay plays well.
+- A new default network resets everything and connects again with the official stream.
+  Without a network nothing is tried.
+- Falling behind the live window is no failure: the player jumps to live.
+- After 30 muted seconds the player disconnects to save data.
+- Android's "validated" flag is not needed, because the car has no Google services.
+
+`Media3StreamPlayer` switches off Media3's own focus handling and the video track.
+It holds 15 to 30 s of sound, and it exists only while it is connected.
+
+## Timers
+
+The lengths are constants of `RadioMachine`.
+Starting a timer replaces a running one, and each one checks that it still applies.
+
+| Timer | Length | Purpose |
+| --- | --- | --- |
+| `LOSS_CHECK` | 3 s | Wait after a loss before judging who plays |
+| `QUIET` | 5 s | Silence after CarPlay music, and looks for the end of a call |
+| `CARPLAY_PAUSE` | 3 s | Wait for CarPlay to pause |
+| `GUIDANCE_LIMIT` | 30 s | A navigation voice open longer than this is ignored |
+| `MUTE_LIMIT` | 30 s | A muted player disconnects |
+| `STALL` | 20 s, relay 8 s | No sound counts as a failure |
+| `STEADY` | 30 s | Play that resets the failure count |
+| `RETRY` | 2, 4, 8, 16, 20 s | Wait after a failed round |
+| `RECOVERY` | 1 s or 5 s | Next look while a gain is missing |
+| `OTHER_SOUND_LIMIT` | 60 s | Longest wait of an automatic start |
+| `SOUND_CHECK` | 1 s | Next look during that wait |
+
+`GUIDANCE_LIMIT` goes on while the radio yields.
+Otherwise a navigation voice left open would hold it back for ever.
+
+## Limits
+
+- When an automatic start finds CarPlay connected but silent, active music is not asked, because CarPlay's open and silent track counts as music.
+  An app that plays without a media session is then not noticed.
+- When the radio takes the focus back from a silent CarPlay, active music is not asked either.
+  Its own muted player would count.
+- After a navigation voice was open for 30 s it is ignored until it closes.
+  Later prompts in the same open stream then sound over the radio.
+- Without notification access and with CarPlay music, both can sound until the driver pauses one of them.
