@@ -109,5 +109,8 @@ There is no way back to an older version.
 5. It starts the radio if it was on and the note is younger than 10 minutes.
    The note works once.
 
+A car may have no page to confirm an installation, or may not let the app open it.
+Then the session is taken back, and the About page shows the same help as for a car that does not allow installing.
+
 The driver must allow this app once to install others.
 If the car does not allow it, the About page opens the setting and shows the ADB command.

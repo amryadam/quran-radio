@@ -2,6 +2,7 @@
 package app.quranradio.update
 
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -70,13 +71,24 @@ class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            @Suppress("DEPRECATION")
-            val question = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+        val asks = status == PackageInstaller.STATUS_PENDING_USER_ACTION
+        if (asks && showQuestion(context, intent)) return
+        val result = if (asks) InstallResult.BLOCKED else resultOf(status)
+        holdWhile(context.graph) { updates?.onInstallResult(session, result)?.join() }
+    }
+
+    /** False in a car that has no page to confirm an installation, or that does not let this app open it. */
+    private fun showQuestion(context: Context, intent: Intent): Boolean {
+        @Suppress("DEPRECATION")
+        val question = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return false
+        return try {
             context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
         }
-        holdWhile(context.graph) { updates?.onInstallResult(session, resultOf(status))?.join() }
     }
 
     internal companion object {

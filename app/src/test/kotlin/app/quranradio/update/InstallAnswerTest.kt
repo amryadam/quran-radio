@@ -2,6 +2,8 @@
 package app.quranradio.update
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -62,8 +64,8 @@ class InstallAnswerTest {
     private val app = shadowOf(context as Application)
     private val session = (context as RestartedApp).session
 
-    private fun answer(id: Int, status: Int) = InstallReceiver().onReceive(
-        context,
+    private fun answer(id: Int, status: Int, to: Context = context) = InstallReceiver().onReceive(
+        to,
         Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id).putExtra(PackageInstaller.EXTRA_STATUS, status)
             .putExtra(Intent.EXTRA_INTENT, Intent("example.QUESTION")),
     )
@@ -83,6 +85,26 @@ class InstallAnswerTest {
         onMain { context.graph.load() }
         assertFalse("Update installation" in log())
         assertTrue(radioGoesOn())
+    }
+
+    private fun isBlocked() {
+        eventually { "Update installation: BLOCKED" in log() }
+        eventually { context.packageManager.packageInstaller.mySessions.isEmpty() }
+        assertFalse(radioGoesOn())
+    }
+
+    @Test fun aCarWithoutAnInstallPageIsNoCrash() {
+        app.checkActivities(true)
+        answer(session, PackageInstaller.STATUS_PENDING_USER_ACTION)
+        isBlocked()
+    }
+
+    @Test fun aCarThatForbidsItsInstallPageIsNoCrash() {
+        val forbidding = object : ContextWrapper(context) {
+            override fun startActivity(intent: Intent) = throw SecurityException("not exported")
+        }
+        answer(session, PackageInstaller.STATUS_PENDING_USER_ACTION, to = forbidding)
+        isBlocked()
     }
 
     @Test fun theRadioGoesOnAfterTheUpdateIfItWasOn() {

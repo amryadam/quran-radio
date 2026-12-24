@@ -278,7 +278,12 @@ class Updates(
     /** Android answers for an abandoned session too, and often late. Such an answer says nothing about this one. */
     fun onInstallResult(of: Int, result: InstallResult): Job? {
         if (of != session) return null
-        return installEnded(result)
+        val forgotten = installEnded(result)
+        if (result != InstallResult.BLOCKED) return forgotten
+        return scope.launch {
+            forgotten?.join()
+            runInterruptible(io) { installer.abandon(of) } // it would wait for its page for ever
+        }
     }
 
     private fun installEnded(result: InstallResult): Job? {
