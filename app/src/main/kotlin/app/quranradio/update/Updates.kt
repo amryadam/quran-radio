@@ -73,10 +73,14 @@ class Updates(
     private var work: Job? = null
     private var quietCheck: Job? = null // the work, while it is a check that the driver does not see
     private var beforeCheck: UpdateState? = null // what was shown before the check that the driver sees
+
+    /** Android's number of the running installation. It is saved, because this process may end before the answer. */
+    private var session: Int? = null
     private val file = File(folder, "quran-radio.apk")
 
     suspend fun load() {
         val values = saved.load()
+        session = values[SESSION]
         checkedMs = values[CHECKED_MS] ?: return
         checkedBoot = values[CHECKED_BOOT]
         val found = try {
@@ -227,8 +231,8 @@ class Updates(
             work?.cancel()
             current.value = UpdateState(UpdateStep.AVAILABLE, now.found)
         } else if (now.androidAsks) {
-            scope.launch(io) { installer.abandon() }
-            onInstallResult(InstallResult.CANCELLED)
+            session?.let { scope.launch(io) { installer.abandon(it) } }
+            installEnded(InstallResult.CANCELLED)
         }
     }
 
@@ -240,36 +244,52 @@ class Updates(
             return
         }
         current.value = UpdateState(UpdateStep.INSTALLING, found)
+        session = null // an answer to an earlier installation counts no more
         start {
-            // On the disk first: the installation ends this process.
-            val on = radioIsOn()
-            val at = now().toEpochMilli()
-            saved.save {
-                it[INSTALL_AT] = at
-                it[RADIO_WAS_ON] = on
-            }
             try {
-                val right = runInterruptible(io) {
-                    isRight(file, found).also { if (it) installer.install(file) else folder.deleteRecursively() }
+                val new = runInterruptible(io) {
+                    if (isRight(file, found)) installer.newSession(file) else null.also { folder.deleteRecursively() }
                 }
-                if (!right) {
+                if (new == null) {
                     forgetInstall()
                     current.value = refused(found)
+                    return@start
                 }
+                session = new
+                // On the disk first: the installation ends this process.
+                val on = radioIsOn()
+                val at = now().toEpochMilli()
+                saved.save {
+                    it[INSTALL_AT] = at
+                    it[RADIO_WAS_ON] = on
+                    it[SESSION] = new
+                }
+                runInterruptible(io) { installer.install(new, file) }
                 // Android's answer may have been faster than this line.
                 current.update { if (it.step == UpdateStep.INSTALLING) it.copy(androidAsks = true) else it }
             } catch (e: IOException) {
                 log.add("Update installation failed: ${e.javaClass.simpleName}")
                 val full = folder.usableSpace < found.size
-                onInstallResult(if (full) InstallResult.NO_SPACE else InstallResult.FAILED)
+                installEnded(if (full) InstallResult.NO_SPACE else InstallResult.FAILED)
             }
         }
     }
 
-    fun onInstallResult(result: InstallResult) {
+    /** Android answers for an abandoned session too, and often late. Such an answer says nothing about this one. */
+    fun onInstallResult(of: Int, result: InstallResult): Job? {
+        if (of != session) return null
+        return installEnded(result)
+    }
+
+    private fun installEnded(result: InstallResult): Job? {
         log.add("Update installation: $result")
-        if (result == InstallResult.INSTALLED) return // the new version goes on from here
-        scope.launch { forgetInstall() }
+        if (result == InstallResult.INSTALLED) return null // the new version goes on from here
+        session = null
+        showEnd(result)
+        return scope.launch { forgetInstall() }
+    }
+
+    private fun showEnd(result: InstallResult) {
         val found = current.value.found ?: return
         current.value = UpdateState(
             UpdateStep.READY, found,
@@ -285,6 +305,7 @@ class Updates(
     private suspend fun forgetInstall() = saved.save {
         it.remove(INSTALL_AT)
         it.remove(RADIO_WAS_ON)
+        it.remove(SESSION)
     }
 
     /** Called once by the new version. True when the radio was on at the start of the installation. */
@@ -316,5 +337,6 @@ class Updates(
         val FOUND = stringPreferencesKey("found")
         val INSTALL_AT = longPreferencesKey("installAt")
         val RADIO_WAS_ON = booleanPreferencesKey("radioWasOn")
+        val SESSION = intPreferencesKey("session")
     }
 }

@@ -18,20 +18,25 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
 
     override val allowed get() = context.packageManager.canRequestPackageInstalls()
 
-    override fun install(file: File) = try {
-        abandon()
-        handOver(file)
+    override fun newSession(file: File): Int = orIOException {
+        installer.mySessions.forEach { abandon(it.sessionId) }
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        params.setSize(file.length())
+        installer.createSession(params)
+    }
+
+    override fun install(session: Int, file: File) = orIOException { handOver(session, file) }
+
+    private fun <T> orIOException(work: () -> T): T = try {
+        work()
     } catch (e: SecurityException) { // installing is forbidden, or the session ended in the meantime
         throw IOException("Android refused the session", e)
     } catch (e: IllegalStateException) { // too many sessions, or one that is not ready
         throw IOException("Android refused the session", e)
     }
 
-    private fun handOver(file: File) {
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
-        params.setSize(file.length())
-        val id = installer.createSession(params)
+    private fun handOver(id: Int, file: File) {
         var asked = false
         try {
             installer.openSession(id).use { session ->
@@ -43,15 +48,13 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
                 asked = true
             }
         } finally {
-            if (!asked) abandon() // a half copy would keep its space
+            if (!asked) abandon(id) // a half copy would keep its space
         }
     }
 
-    override fun abandon() = installer.mySessions.forEach {
-        try {
-            installer.abandonSession(it.sessionId)
-        } catch (_: SecurityException) { // it ended in the meantime
-        }
+    override fun abandon(session: Int) = try {
+        installer.abandonSession(session)
+    } catch (_: SecurityException) { // it ended in the meantime
     }
 
     /** Android writes its answer into this intent, so it must be mutable. It can reach only our own receiver. */
@@ -65,6 +68,7 @@ class SessionInstaller(private val context: Context) : ApkInstaller {
 /** Android's answers about an installation. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             @Suppress("DEPRECATION")
@@ -72,7 +76,7 @@ class InstallReceiver : BroadcastReceiver() {
             context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        holdWhile(context.graph) { updates?.onInstallResult(resultOf(status)) }
+        holdWhile(context.graph) { updates?.onInstallResult(session, resultOf(status))?.join() }
     }
 
     internal companion object {

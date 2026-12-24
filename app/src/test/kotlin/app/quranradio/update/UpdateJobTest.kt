@@ -30,7 +30,7 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
 import org.robolectric.shadows.ShadowNetworkInfo
 
 /** The app as it will be with a repository. No test reaches it: the car is offline. */
-class UpdatingApp : TestApp() {
+open class UpdatingApp : TestApp() {
     override fun newGraph() = graph(updateRepository = "example/example")
 }
 

@@ -91,16 +91,20 @@ class InstallTest {
     @Test fun theFileIsHandedToAndroidOnce() {
         val installer = SessionInstaller(context)
         val file = File(context.cacheDir, "a.apk").also { it.writeText("apk") }
-        installer.install(file)
-        installer.install(file) // the first session is given back
-        assertEquals(1, context.packageManager.packageInstaller.mySessions.size)
-        installer.abandon()
+        installer.install(installer.newSession(file), file)
+        val session = installer.newSession(file) // the first session is given back
+        installer.install(session, file)
+        assertEquals(session, context.packageManager.packageInstaller.mySessions.single().sessionId)
+        installer.abandon(session)
         assertTrue(context.packageManager.packageInstaller.mySessions.isEmpty())
     }
 
     private fun refused(): Throwable? {
         val file = File(context.cacheDir, "a.apk").also { it.writeText("apk") }
-        return assertThrows(IOException::class.java) { SessionInstaller(context).install(file) }.cause
+        return assertThrows(IOException::class.java) {
+            val installer = SessionInstaller(context)
+            installer.install(installer.newSession(file), file)
+        }.cause
     }
 
     /** Android 9 answers both cases with an exception that would end the app and the radio with it. */

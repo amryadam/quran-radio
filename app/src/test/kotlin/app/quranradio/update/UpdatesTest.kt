@@ -65,13 +65,15 @@ class UpdatesTest {
     private val installer = object : ApkInstaller {
         override var allowed = true
         var failure: IOException? = null
+        var session = 0
         var copying: () -> Unit = {}
-        override fun install(file: File) {
+        override fun newSession(file: File) = ++session
+        override fun install(session: Int, file: File) {
             copying()
             failure?.let { throw it }
             calls += "install ${file.name}"
         }
-        override fun abandon() { calls += "abandon" }
+        override fun abandon(session: Int) { calls += "abandon $session" }
     }
 
     private fun updates(installed: Long = 11, io: CoroutineDispatcher = Dispatchers.Unconfined) = Updates(
@@ -336,7 +338,7 @@ class UpdatesTest {
         updates.install()
         assertEquals(UpdateState(UpdateStep.INSTALLING, state.found, androidAsks = true), state)
         assertEquals(listOf("install quran-radio.apk"), calls)
-        updates.onInstallResult(InstallResult.CANCELLED)
+        updates.onInstallResult(installer.session, InstallResult.CANCELLED)
         assertEquals(UpdateState(UpdateStep.READY, state.found), state)
         assertFalse("nothing was replaced", updates.let { onMain { it.onReplaced() } })
     }
@@ -349,8 +351,8 @@ class UpdatesTest {
         assertEquals(UpdateStep.READY, state.step)
         assertNull(state.problem)
         val until = System.nanoTime() + 5_000_000_000
-        while ("abandon" !in calls && System.nanoTime() < until) Thread.sleep(5)
-        assertTrue("abandon" in calls)
+        while ("abandon 1" !in calls && System.nanoTime() < until) Thread.sleep(5)
+        assertTrue("abandon 1" in calls)
     }
 
     /** Taking a session back while its file is still written would make Android refuse the rest. */
@@ -369,10 +371,41 @@ class UpdatesTest {
         assertEquals(listOf("install quran-radio.apk"), calls)
     }
 
+    @Test fun theAnswerToAnEarlierInstallationIsNotTakenForThisOne() {
+        ready()
+        updates.install()
+        updates.cancel()
+        updates.install()
+        updates.onInstallResult(1, InstallResult.CANCELLED)
+        assertEquals(UpdateState(UpdateStep.INSTALLING, state.found, androidAsks = true), state)
+        assertTrue("the radio still goes on", updates(installed = 12).let { onMain { it.onReplaced() } })
+    }
+
+    /** Android ends the earlier session just before it opens the new one, so its answer can come in between. */
+    @Test fun anEarlierAnswerDuringTheCopyIsNotTakenForThisOne() {
+        ready()
+        updates.install()
+        updates.cancel()
+        installer.copying = { updates.onInstallResult(1, InstallResult.CANCELLED) }
+        updates.install()
+        assertTrue(state.androidAsks)
+        assertTrue("the radio still goes on", updates(installed = 12).let { onMain { it.onReplaced() } })
+    }
+
+    @Test fun afterARestartOnlyTheAnswerToTheSavedInstallationCounts() {
+        ready()
+        updates.install()
+        val restarted = updates()
+        restarted.onInstallResult(2, InstallResult.CANCELLED)
+        assertTrue(values.onDisk.asMap().isNotEmpty() && values.onDisk.asMap().keys.any { it.name == "installAt" })
+        restarted.onInstallResult(1, InstallResult.CANCELLED)
+        assertFalse(values.onDisk.asMap().keys.any { it.name == "installAt" })
+    }
+
     /** Android's answer can be faster than the end of our own call. */
     @Test fun anAnswerDuringTheCopyIsNotOverwritten() {
         ready()
-        installer.copying = { updates.onInstallResult(InstallResult.FAILED) }
+        installer.copying = { updates.onInstallResult(installer.session, InstallResult.FAILED) }
         updates.install()
         assertEquals(UpdateState(UpdateStep.READY, state.found, problem = UpdateProblem.NOT_INSTALLED), state)
     }
@@ -389,7 +422,7 @@ class UpdatesTest {
             InstallResult.FAILED to UpdateProblem.NOT_INSTALLED,
         ).forEach { (result, problem) ->
             updates.install()
-            updates.onInstallResult(result)
+            updates.onInstallResult(installer.session, result)
             assertEquals(UpdateState(UpdateStep.READY, state.found, problem = problem), state)
         }
         installer.failure = IOException()
