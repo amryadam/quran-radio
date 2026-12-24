@@ -1,0 +1,31 @@
+Quran Radio
+Copyright (C) 2026 the authors of Quran Radio
+SPDX-License-Identifier: GPL-3.0-only
+
+The app contains the following works. Their licence texts are in app/src/main/assets/licences.
+
+IBM Plex Sans Arabic, SIL Open Font License 1.1
+  Copyright 2017 IBM Corp. with Reserved Font Name "Plex". Unchanged files.
+  https://github.com/IBM/plex
+
+AndroidX, Jetpack Compose and Media3, Apache License 2.0
+  https://github.com/androidx/androidx and https://github.com/androidx/media
+
+Kotlin, kotlinx.coroutines, kotlinx-datetime and atomicfu, Apache License 2.0
+  https://github.com/JetBrains/kotlin and https://github.com/Kotlin
+
+Okio, Apache License 2.0
+  https://github.com/square/okio
+
+Guava, Apache License 2.0
+  https://github.com/google/guava
+
+JSpecify, Apache License 2.0
+  https://github.com/jspecify/jspecify
+
+adhan2, MIT License
+  Copyright (c) 2016 Batoul Apps
+  https://github.com/batoulapps/adhan-kotlin
+
+Protocol Buffers, inside AndroidX DataStore, BSD 3-Clause License
+  https://github.com/protocolbuffers/protobuf
