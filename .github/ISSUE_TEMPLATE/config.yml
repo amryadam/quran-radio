@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Issue rules
+    url: https://github.com/amryadam/quran-radio/blob/main/docs/issues.md
+    about: Types, labels, titles, and the lifecycle. Read this before you open an issue.
