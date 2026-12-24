@@ -46,8 +46,11 @@ They run on the computer, without a device or an emulator.
 `.githooks/pre-push` runs `scripts/verify` before every push to `dev`, and stops the push if it fails.
 It stops at the first failure:
 
-1. `tools/check-public.sh` looks for private things in the whole history: keys, passwords, home folders, private network addresses, addresses with tokens, and email addresses that GitHub does not hide.
+1. `tools/check-public.sh` looks for private things in the whole history: keys, passwords, GitHub tokens, home folders, private network addresses, addresses with tokens, and email addresses.
    It looks at every branch and tag of this computer, not only at the one you push.
+   It reads the messages and every file, also pictures and other binary files.
+   Allowed are email addresses that GitHub hides, its own `noreply@github.com`, and invented domains such as `example.com`.
+   The names and addresses that commits and tags carry as author, committer and tagger are public by choice, so they are not checked.
 2. All unit tests run.
 3. The pages are compared with the saved pictures.
 4. Android lint runs.
