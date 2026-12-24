@@ -1,0 +1,175 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="app_name">إذاعة القرآن الكريم</string>
+    <string name="state_stopped">متوقف</string>
+    <string name="state_gave_way_carplay">توقّف لأن CarPlay يشغّل الصوت</string>
+    <string name="state_gave_way_other">توقّف لأن تطبيقًا آخر يستخدم الصوت</string>
+    <string name="state_yielded">في انتظار انتهاء موسيقى CarPlay</string>
+    <string name="state_pause_failed">أوقف موسيقى CarPlay أولًا</string>
+    <string name="state_paused">توقّف مؤقت</string>
+    <string name="state_waiting_internet">في انتظار الإنترنت</string>
+    <string name="state_waiting_quiet">في انتظار انتهاء صوت آخر</string>
+    <string name="state_pausing_carplay">جارٍ إيقاف موسيقى CarPlay</string>
+    <string name="state_paused_call">توقّف مؤقت لمكالمة أو مساعد صوتي</string>
+    <string name="state_paused_directions">توقّف مؤقت لإرشادات الطريق</string>
+    <string name="state_retrying">لا يصل البث. جارٍ المحاولة مرة أخرى</string>
+    <string name="state_connecting">جارٍ الاتصال</string>
+    <string name="state_live">مباشر</string>
+    <string name="short_gave_way_carplay">توقّف لأجل CarPlay</string>
+    <string name="short_gave_way_other">توقّف لتطبيق آخر</string>
+    <string name="short_yielded">في انتظار CarPlay</string>
+    <string name="short_pause_failed">أوقف CarPlay أولًا</string>
+    <string name="short_waiting_quiet">في انتظار الهدوء</string>
+    <string name="short_pausing_carplay">جارٍ إيقاف CarPlay</string>
+    <string name="short_paused_call">توقّف لمكالمة</string>
+    <string name="short_paused_directions">توقّف للإرشادات</string>
+    <string name="short_retrying">محاولة أخرى</string>
+    <string name="comes_back">يعود الراديو وحده بعد انتهائها</string>
+    <string name="play">تشغيل</string>
+    <string name="stop">إيقاف</string>
+    <string name="stay_stopped">إبقاء الراديو متوقفًا</string>
+    <string name="official_stream">البث الرسمي</string>
+    <string name="relay_stream">البث البديل</string>
+    <string name="scheduled_now">في جدول البرامج الآن</string>
+    <string name="scheduled">في الجدول</string>
+    <string name="time_left">باقي %1$s</string>
+    <string name="next_programme">البرنامج التالي</string>
+    <string name="next">التالي</string>
+    <string name="now">الآن</string>
+    <string name="today">برامج اليوم</string>
+    <string name="from_schedule">من جدول برامج الإذاعة</string>
+    <string name="schedule_loading">جارٍ تحميل جدول البرامج</string>
+    <string name="schedule_not_available">جدول البرامج غير متاح</string>
+    <string name="schedule_not_published">لم تنشر الإذاعة برامج هذا اليوم بعد</string>
+    <string name="no_programme">لا يوجد برنامج مدرج في هذا الوقت</string>
+    <string name="adhan_cairo">الأذان حسب توقيت القاهرة، وليس توقيتك</string>
+    <string name="next_prayer">الصلاة التالية</string>
+    <string name="time_until">بعد %1$s</string>
+    <string name="show_prayer_times">عرض مواقيت الصلاة</string>
+    <string name="prayer_times">مواقيت الصلاة</string>
+    <string name="open_for_prayer_times">افتح التطبيق لعرض مواقيت الصلاة</string>
+    <string name="finding_position">جارٍ تحديد موقع السيارة</string>
+    <string name="position_not_available">الموقع غير متاح</string>
+    <string name="fajr">الفجر</string>
+    <string name="sunrise">الشروق</string>
+    <string name="dhuhr">الظهر</string>
+    <string name="asr">العصر</string>
+    <string name="maghrib">المغرب</string>
+    <string name="isha">العشاء</string>
+    <string name="about_data">نحو %1$s</string>
+    <string name="about_month">نحو %1$s هذا الشهر</string>
+    <string name="settings">الإعدادات</string>
+    <string name="start_with_car">التشغيل مع السيارة</string>
+    <string name="resume_after_carplay">العودة بعد موسيقى CarPlay</string>
+    <string name="steady_volume">تثبيت الصوت</string>
+    <string name="language">اللغة</string>
+    <string name="same_as_car">مثل لغة السيارة</string>
+    <string name="appearance">المظهر</string>
+    <string name="looks_as_car">مثل السيارة</string>
+    <string name="light">فاتح</string>
+    <string name="dark">داكن</string>
+    <string name="prayer_method">طريقة حساب المواقيت</string>
+    <string name="automatic">تلقائي</string>
+    <string name="umm_al_qura">أم القرى</string>
+    <string name="egyptian">الهيئة المصرية</string>
+    <string name="muslim_world_league">رابطة العالم الإسلامي</string>
+    <string name="notification_access">الوصول إلى الإشعارات</string>
+    <string name="on">مفعّل</string>
+    <string name="off">غير مفعّل</string>
+    <string name="open_car_settings">فتح إعدادات السيارة</string>
+    <string name="access_why">يتيح للراديو معرفة ما إذا كان CarPlay يشغّل الصوت. لا يقرأ أي إشعارات</string>
+    <string name="access_without">بدونه يتوقف الراديو عندما يأخذ CarPlay الصوت، وتعيده لمسة واحدة</string>
+    <string name="event_log">سجل الأحداث</string>
+    <string name="show">عرض</string>
+    <string name="clear">مسح</string>
+    <string name="about">حول التطبيق</string>
+    <string name="about_value">الإصدار وسجل الأحداث</string>
+    <string name="hijri_note">التاريخ الهجري محسوب وقد يختلف يومًا</string>
+    <string name="widget_wide_name">على الهواء</string>
+    <string name="back">رجوع</string>
+    <string name="version">الإصدار %1$s</string>
+    <string name="access_command">إذا لم توجد هذه الصفحة في السيارة، فشغّل هذا الأمر عبر ADB</string>
+    <string name="sources">الصوت وجدول البرامج: إذاعة القرآن الكريم من القاهرة، misrquran.gov.eg</string>
+    <string name="unofficial">تطبيق غير رسمي ولا صلة له بالإذاعة</string>
+    <string name="free_software">برنامج حر برخصة غنو العمومية العامة، الإصدار 3، ودون أي ضمان</string>
+    <string name="source_code">الشيفرة المصدرية: %1$s</string>
+    <string name="licences">يحتوي أيضًا على: AndroidX وMedia3 وKotlin وcoroutines وkotlinx-datetime وOkio وGuava وJSpecify (Apache 2.0)، وadhan2 (MIT)، وProtocol Buffers (BSD)، وIBM Plex Sans Arabic (OFL 1.1)</string>
+    <string name="update_available">يتوفر تحديث</string>
+    <string name="up_to_date">التطبيق محدّث</string>
+    <string name="never_checked">لم يُجرَ التحقق من التحديثات بعد</string>
+    <string name="checking">جارٍ التحقق من التحديثات</string>
+    <string name="check_failed">تعذّر التحقق من التحديثات</string>
+    <string name="check_internet">تأكد من الاتصال بالإنترنت</string>
+    <string name="check_now">التحقق الآن</string>
+    <string name="update_to">يتوفر تحديث %1$s</string>
+    <string name="from_github">%1$s من GitHub</string>
+    <string name="download">تنزيل</string>
+    <string name="downloading">جارٍ تنزيل %1$s</string>
+    <string name="progress">%1$s من %2$s</string>
+    <string name="cancel">إلغاء</string>
+    <string name="download_broke">لم يكتمل التنزيل</string>
+    <string name="file_refused">رُفض التحديث %1$s</string>
+    <string name="file_deleted">الملف غير صحيح وقد حُذف</string>
+    <string name="no_space">لا توجد مساحة كافية في السيارة</string>
+    <string name="update_ready">الإصدار %1$s جاهز</string>
+    <string name="install_when_parked">ثبّت التحديث والسيارة متوقفة</string>
+    <string name="install">تثبيت</string>
+    <string name="installing">جارٍ تثبيت %1$s</string>
+    <string name="confirm_on_screen">أكّد التثبيت على شاشة السيارة</string>
+    <string name="not_installed">لم يُثبَّت الإصدار %1$s</string>
+    <string name="car_blocks_installing">السيارة لا تسمح لهذا التطبيق بالتثبيت</string>
+    <string name="car_refused">رفضت السيارة الملف</string>
+    <string name="allow_installing">اسمح لهذا التطبيق بالتثبيت من إعدادات السيارة، ثم اضغط تثبيت مرة أخرى</string>
+    <string name="sources_and_licences">المصادر والتراخيص</string>
+    <string name="last_position">آخر تحديد للموقع: %1$s</string>
+    <string name="hours_minutes">%1$s و%2$s</string>
+    <string name="megabytes">%1$s م.ب</string>
+    <string name="gigabytes">%1$s غ.ب</string>
+    <plurals name="minutes">
+        <item quantity="zero">%1$s دقيقة</item>
+        <item quantity="one">دقيقة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%1$s دقائق</item>
+        <item quantity="many">%1$s دقيقة</item>
+        <item quantity="other">%1$s دقيقة</item>
+    </plurals>
+    <!-- After "بعد" the word for two has another ending. -->
+    <plurals name="minutes_after">
+        <item quantity="zero">%1$s دقيقة</item>
+        <item quantity="one">دقيقة</item>
+        <item quantity="two">دقيقتين</item>
+        <item quantity="few">%1$s دقائق</item>
+        <item quantity="many">%1$s دقيقة</item>
+        <item quantity="other">%1$s دقيقة</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="zero">%1$s ساعة</item>
+        <item quantity="one">ساعة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%1$s ساعات</item>
+        <item quantity="many">%1$s ساعة</item>
+        <item quantity="other">%1$s ساعة</item>
+    </plurals>
+    <plurals name="hours_after">
+        <item quantity="zero">%1$s ساعة</item>
+        <item quantity="one">ساعة</item>
+        <item quantity="two">ساعتين</item>
+        <item quantity="few">%1$s ساعات</item>
+        <item quantity="many">%1$s ساعة</item>
+        <item quantity="other">%1$s ساعة</item>
+    </plurals>
+    <string-array name="hijri_months">
+        <item>محرم</item>
+        <item>صفر</item>
+        <item>ربيع الأول</item>
+        <item>ربيع الآخر</item>
+        <item>جمادى الأولى</item>
+        <item>جمادى الآخرة</item>
+        <item>رجب</item>
+        <item>شعبان</item>
+        <item>رمضان</item>
+        <item>شوال</item>
+        <item>ذو القعدة</item>
+        <item>ذو الحجة</item>
+    </string-array>
+</resources>

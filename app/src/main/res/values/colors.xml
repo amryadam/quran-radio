@@ -1,0 +1,59 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- Dark. -->
+    <color name="night_ground">#0A1512</color>
+    <color name="night_row">#12211B</color> <!-- rows, and programmes that are not on air -->
+    <color name="night_small_button">#15261F</color>
+    <color name="night_on_air">#24473A</color> <!-- the programme on air, and Stop on a widget -->
+    <color name="night_stop">#1B3028</color>
+    <color name="night_stop_line">#5C7A6D</color>
+    <color name="night_text">#EAF2EC</color>
+    <color name="night_second_text">#A3B8AD</color>
+    <color name="night_source_text">#8FA69A</color> <!-- the line under the dial -->
+    <color name="night_quiet_title">#B5C8BE</color> <!-- programmes that are not on air -->
+    <color name="night_tick">#4A6257</color>
+    <color name="night_sound">#66DDA8</color> <!-- live, Play, a switch that is on -->
+    <color name="night_on_sound">#062016</color>
+    <color name="night_time">#F0BE68</color> <!-- now, minutes left, next prayer -->
+    <color name="night_on_time">#0A1512</color>
+    <color name="night_switch_off">#2B4138</color>
+    <color name="night_widget_ground">#0E1B16</color>
+
+    <!-- Light. -->
+    <color name="day_ground">#EDF3EF</color>
+    <color name="day_row">#DFE9E3</color>
+    <color name="day_small_button">#D3E1D9</color>
+    <color name="day_on_air">#A3CDB8</color>
+    <color name="day_stop">#FFFFFF</color>
+    <color name="day_stop_line">#5F8072</color>
+    <color name="day_text">#0D1F18</color>
+    <color name="day_second_text">#3C5548</color>
+    <color name="day_source_text">#3C5548</color>
+    <color name="day_quiet_title">#2C4438</color>
+    <color name="day_tick">#8FA69A</color>
+    <color name="day_sound">#086B44</color>
+    <color name="day_on_sound">#FFFFFF</color>
+    <color name="day_time">#754400</color>
+    <color name="day_on_time">#FFFFFF</color>
+    <color name="day_switch_off">#B4C7BC</color>
+    <color name="day_widget_ground">#F4F8F5</color>
+
+    <!-- The ones the app uses. Dark unless the car says that it is day, see values-notnight. -->
+    <color name="ground">@color/night_ground</color>
+    <color name="row">@color/night_row</color>
+    <color name="small_button">@color/night_small_button</color>
+    <color name="on_air">@color/night_on_air</color>
+    <color name="stop">@color/night_stop</color>
+    <color name="stop_line">@color/night_stop_line</color>
+    <color name="text">@color/night_text</color>
+    <color name="second_text">@color/night_second_text</color>
+    <color name="source_text">@color/night_source_text</color>
+    <color name="quiet_title">@color/night_quiet_title</color>
+    <color name="tick">@color/night_tick</color>
+    <color name="sound">@color/night_sound</color>
+    <color name="on_sound">@color/night_on_sound</color>
+    <color name="time">@color/night_time</color>
+    <color name="on_time">@color/night_on_time</color>
+    <color name="switch_off">@color/night_switch_off</color>
+    <color name="widget_ground">@color/night_widget_ground</color>
+</resources>
