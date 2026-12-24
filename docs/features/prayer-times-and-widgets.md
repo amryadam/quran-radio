@@ -46,6 +46,7 @@ They share one document because the prayer widget is the reason for the only ala
 - The last known GPS position is read when the radio starts and when the app opens.
   This does not switch the GPS on.
 - If there is no position, or it is older than 24 hours, the open app asks the GPS for one new position.
+- A position that is dated in the future counts as old.
 - A car without GPS, or a permission that was taken away, only means that there is no new position.
 
 ## The three widgets
