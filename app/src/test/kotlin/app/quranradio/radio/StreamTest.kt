@@ -4,6 +4,7 @@ package app.quranradio.radio
 import app.quranradio.radio.RadioAction.AbandonFocus
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.EndService
 import app.quranradio.radio.RadioAction.SetMuted
 import app.quranradio.radio.RadioAction.StartTimer
@@ -188,7 +189,7 @@ class StreamTest {
         assertTrue(radio.done().isEmpty())
         radio.voice(call = false)
         radio.advance(5_000)
-        assertEquals(listOf<RadioAction>(Connect(OFFICIAL)), radio.done())
+        assertEquals(listOf(Hold, Connect(OFFICIAL)), radio.done())
     }
 
     @Test fun theRelayIsKeptWhileItPlaysWellAndLeftOnTheNextFailure() {
@@ -203,13 +204,34 @@ class StreamTest {
 
     // Mute, stop and restart
 
-    @Test fun thirtySecondsOfMuteDisconnectsAndKeepsFocus() {
+    @Test fun afterThirtySecondsOfMuteTheStreamIsOnlyKeptReady() {
         radio.playing()
         radio.voice(call = true)
         radio.advance(30_000)
-        assertEquals(listOf(SetMuted(true), Disconnect), radio.done())
+        assertEquals(listOf<RadioAction>(SetMuted(true), Hold), radio.done())
+        assertEquals(PlayerPhase.IDLE, radio.state.player)
         assertTrue(radio.state.wanted)
         assertEquals(Focus.HELD, radio.state.focus)
+    }
+
+    /** The official stream already failed, so only the relay is worth a connection, and it cannot wait in silence. */
+    @Test fun afterThirtySecondsOfMuteTheRelayIsClosed() {
+        radio.playing()
+        radio.fail()
+        radio.send(RadioEvent.PlayerReady)
+        radio.voice(call = true)
+        radio.actions.clear()
+        radio.advance(30_000)
+        assertEquals(listOf<RadioAction>(Disconnect), radio.done())
+        assertFalse(radio.ready)
+    }
+
+    @Test fun aLostNetworkClosesAStreamThatIsKeptReady() {
+        radio.playing()
+        radio.voice(call = true)
+        radio.advance(30_000)
+        radio.send(RadioEvent.NetworkLost)
+        assertFalse(radio.ready)
     }
 
     @Test fun aShortMuteKeepsTheConnection() {

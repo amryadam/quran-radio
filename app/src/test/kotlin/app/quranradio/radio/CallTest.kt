@@ -4,6 +4,7 @@ package app.quranradio.radio
 import app.quranradio.radio.FakeRadio.Companion.access
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.PauseCarPlay
 import app.quranradio.radio.RadioAction.RequestFocus
 import app.quranradio.radio.RadioAction.SetMuted
@@ -43,11 +44,23 @@ class CallTest {
         assertEquals(setOf(Timer.STEADY), radio.timers)
     }
 
-    @Test fun aRadioDisconnectedByALongCallConnectsAfterFiveQuietSeconds() {
+    @Test fun aRadioThatIsKeptReadyInALongCallSoundsAfterFiveQuietSeconds() {
         radio.playing()
         callOf(300_000)
         assertSilentFor(5_000)
-        assertEquals(listOf(SetMuted(true), Disconnect, Connect(OFFICIAL)), radio.done())
+        assertEquals(listOf(SetMuted(true), Hold, Connect(OFFICIAL)), radio.done())
+    }
+
+    /** A stream that failed during the call is loaded again as soon as the voice is gone. */
+    @Test fun theEndOfACallLoadsAFailedStreamBeforeItMaySound() {
+        radio.playing()
+        radio.voice(call = true)
+        radio.fail()
+        assertFalse(radio.ready)
+        radio.voice(call = false)
+        assertTrue(radio.ready)
+        assertSilentFor(5_000)
+        assertEquals(listOf(SetMuted(true), Disconnect, Hold, Connect(OFFICIAL)), radio.done())
     }
 
     @Test fun aCallWithGapsIsNeverInterrupted() {

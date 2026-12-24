@@ -35,6 +35,7 @@ data class RadioState(
     val focus: Focus = Focus.NONE,
     val gate: Gate = Gate.NONE,               // what a start is waiting for
     val player: PlayerPhase = PlayerPhase.IDLE,
+    val held: Boolean = false,                // the stream is kept ready without a sound, and `player` is IDLE
     val source: StreamSource = StreamSource.OFFICIAL,
     val otherStreamTried: Boolean = false,    // the other stream already failed in this round
     val failedRounds: Int = 0,

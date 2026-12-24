@@ -7,6 +7,7 @@ import app.quranradio.radio.RadioAction.AbandonFocus
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
 import app.quranradio.radio.RadioAction.EndService
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.RequestFocus
 import app.quranradio.radio.StreamSource.OFFICIAL
 import org.junit.Assert.assertEquals
@@ -44,23 +45,25 @@ class YieldTest {
         assertEquals(Focus.NONE, radio.state.focus)
         assertEquals(PlayerPhase.IDLE, radio.state.player)
         assertFalse(EndService in radio.actions)
-        assertEquals(listOf(Disconnect, AbandonFocus), radio.done().takeLast(2))
+        assertEquals(listOf(Hold, AbandonFocus), radio.done().takeLast(2))
     }
 
-    @Test fun aLongWaitCostsNoTimer() {
+    @Test fun aLongWaitCostsNoTimerAndKeepsTheStreamReady() {
         radio.yielded()
-        radio.advance(3_600_000)
+        radio.advance(3 * 3_600_000)
         assertStillWaiting()
+        assertTrue(radio.ready)
         assertTrue(radio.timers.isEmpty())
         assertTrue(radio.actions.isEmpty())
     }
 
-    @Test fun itComesBackFiveSecondsAfterTheMusic() {
+    @Test fun itComesBackTwoSecondsAfterTheMusic() {
         radio.yielded()
-        radio.advance(600_000)
+        radio.advance(60_000)
         radio.carPlayPauses()
-        radio.advance(4_999)
+        radio.advance(1_999)
         assertStillWaiting()
+        assertTrue(radio.ready)
         radio.advance(1)
         assertEquals(listOf(RequestFocus, Connect(OFFICIAL)), radio.done())
         assertEquals(radio.nowMs, radio.state.resumedAtMs)
@@ -75,16 +78,16 @@ class YieldTest {
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    @Test fun aNewSongWithinFiveSecondsStartsTheWaitAgain() {
+    @Test fun aNewSongWithinTwoSecondsStartsTheWaitAgain() {
         radio.yielded()
         radio.carPlayPauses()
-        radio.advance(4_000)
+        radio.advance(1_500)
         radio.sessions(access(carPlayPlaying = true))
         assertFalse(Timer.QUIET in radio.timers)
         radio.advance(180_000)
         assertStillWaiting()
         radio.carPlayPauses()
-        radio.advance(4_999)
+        radio.advance(1_999)
         assertStillWaiting()
         radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
@@ -93,21 +96,23 @@ class YieldTest {
     @Test fun aFurtherChangeThatStaysQuietDoesNotRestartTheTimer() {
         radio.yielded()
         radio.carPlayPauses()
-        radio.advance(3_000)
+        radio.advance(1_500)
         radio.sessions(access())
-        radio.advance(2_000)
+        radio.advance(500)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
     @Test fun aCallOrSiriHoldsItBack() {
         radio.yielded()
         radio.carPlayPauses()
-        radio.advance(2_000)
+        radio.advance(1_500)
         radio.voice(call = true)
         radio.advance(300_000)
         assertStillWaiting()
         radio.voice(call = false)
-        radio.advance(5_000)
+        radio.advance(4_999)
+        assertStillWaiting()
+        radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
@@ -119,7 +124,7 @@ class YieldTest {
         radio.yielded()
         radio.voice(guidance = true)
         radio.musicActive = true
-        radio.carPlayPauses()
+        radio.sessions(access())
         radio.advance(3_600_000)
         assertStillWaiting()
         assertTrue(radio.state.guidanceIgnored)
@@ -134,7 +139,7 @@ class YieldTest {
         radio.voice(guidance = true)
         radio.musicActive = true
         radio.carPlayMusicStarts()
-        radio.carPlayPauses()
+        radio.sessions(access())
         radio.advance(3_600_000)
         assertStillWaiting()
         radio.play()
@@ -159,7 +164,7 @@ class YieldTest {
         assertStillWaiting()
         assertTrue(radio.timers.isEmpty())
         radio.voice()
-        radio.advance(4_999)
+        radio.advance(1_999)
         assertStillWaiting()
         radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
@@ -188,20 +193,27 @@ class YieldTest {
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    /** An app without a media session, or CarPlay sound while DiPlay's session says "paused". */
+    /** An app without a media session, while CarPlay is not there. */
     @Test fun activeMusicThatNoSessionShowsHoldsItBack() {
-        listOf(access(), access(carPlayPresent = true)).forEach { sessions ->
-            val fresh = FakeRadio().yielded()
-            fresh.musicActive = true
-            fresh.sessions(sessions)
-            fresh.advance(600_000)
-            assertEquals(Phase.YIELDED, fresh.phase)
-            assertFalse(RequestFocus in fresh.actions)
-            assertEquals(setOf(Timer.QUIET), fresh.timers)
-            fresh.musicActive = false
-            fresh.advance(5_000)
-            assertEquals(Phase.CONNECTING, fresh.phase)
-        }
+        radio.yielded()
+        radio.musicActive = true
+        radio.sessions(access())
+        radio.advance(500_000)
+        assertStillWaiting()
+        assertEquals(setOf(Timer.QUIET), radio.timers)
+        radio.musicActive = false
+        radio.advance(2_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    /** Seen in the car: DiPlay says "paused" at once, but its silent track stays open for 6 s more. */
+    @Test fun diPlaysTrackThatIsStillOpenDoesNotDelayTheReturn() {
+        radio.yielded()
+        radio.musicActive = true
+        radio.voice(media = true)
+        radio.carPlayPauses()
+        radio.advance(2_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
     }
 
     @Test fun activeMusicAlsoCountsWhenTheReturnHadToWaitForInternet() {
@@ -210,6 +222,7 @@ class YieldTest {
         radio.carPlayPauses()
         radio.advance(5_000)
         assertEquals(Phase.WAITING_FOR_INTERNET, radio.phase)
+        radio.sessions(access())
         radio.musicActive = true
         radio.send(RadioEvent.NetworkAvailable)
         radio.advance(600_000)
@@ -221,9 +234,9 @@ class YieldTest {
 
     private fun shortReturn() {
         radio.carPlayPauses()
-        radio.advance(5_000)
+        radio.advance(2_000)
         assertEquals(Phase.CONNECTING, radio.phase)
-        radio.advance(9_999)
+        radio.advance(9_999 - 3_000)
         radio.carPlayMusicStarts()
     }
 
@@ -250,7 +263,7 @@ class YieldTest {
         radio.yielded()
         repeat(4) {
             radio.carPlayPauses()
-            radio.advance(5_000 + 10_000)
+            radio.advance(2_000 + 10_000)
             radio.carPlayMusicStarts()
             assertEquals(Phase.YIELDED, radio.phase)
         }
@@ -266,14 +279,25 @@ class YieldTest {
         assertEquals(EndReason.OTHER_APP, radio.state.end)
     }
 
-    @Test fun theNetworkOnlyChangesOnline() {
+    @Test fun theNetworkOnlyChangesOnlineAndTheStreamThatIsKeptReady() {
         radio.yielded()
         val before = radio.state
         radio.send(RadioEvent.NetworkLost)
         assertEquals(before.copy(online = false), radio.state)
+        assertFalse(radio.ready)
         radio.send(RadioEvent.NetworkAvailable)
         assertEquals(before, radio.state)
-        assertTrue(radio.actions.isEmpty())
+        assertTrue(radio.ready)
+        assertEquals(listOf(Disconnect, Hold), radio.done())
+    }
+
+    @Test fun aTapDuringTheWaitUsesTheStreamThatIsReady() {
+        radio.yielded()
+        radio.play(sessions = access(carPlayPlaying = true))
+        assertEquals(Phase.PAUSING_CARPLAY, radio.phase)
+        assertTrue(radio.ready)
+        radio.carPlayPauses()
+        assertEquals(Connect(OFFICIAL), radio.done().last())
     }
 
     @Test fun comingBackWithoutInternetWaitsForItWithoutFocus() {

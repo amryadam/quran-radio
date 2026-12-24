@@ -87,7 +87,7 @@ Repeated looks happen only in these waits:
 | --- | --- |
 | An automatic start waits for other sound to end, at most 60 s unless a call lasts | 1 s |
 | A gain is missing and nobody sends events of sound | 1 s in silence, 5 s with sound |
-| After CarPlay music | 5 s |
+| After CarPlay music | 2 s |
 | After the voice of a call or assistant, or while only the audio mode shows a call | 5 s |
 
 - While the voice of a call is listed there is no look at all.

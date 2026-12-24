@@ -5,6 +5,7 @@ sealed interface RadioAction {
     data class Connect(val source: StreamSource) : RadioAction // replaces any connection, starts unmuted
     data class SetMuted(val muted: Boolean) : RadioAction
     data object Disconnect : RadioAction
+    data object Hold : RadioAction             // loads the official stream without a sound, so that Connect sounds at once
     data object RequestFocus : RadioAction     // answers with FocusResult
     data object AbandonFocus : RadioAction
     data object PauseCarPlay : RadioAction     // through DiPlay's media session

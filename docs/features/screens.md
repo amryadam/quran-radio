@@ -4,8 +4,8 @@ The four pages, the dial, the texts, and the change between day and night.
 
 ## Invariants
 
-- The app never opens its own screen.
-  It opens only after a tap.
+- The app opens its own screen only at the start of the car, see [start-with-the-car.md](start-with-the-car.md#the-screen-at-the-start).
+  Otherwise it opens only after a tap.
 - Every button and row is at least 76 dp high.
 - Letters are never smaller than 20 sp.
 - Nothing moves on the screen, and pages change without a transition.

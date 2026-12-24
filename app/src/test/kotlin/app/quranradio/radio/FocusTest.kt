@@ -6,6 +6,7 @@ import app.quranradio.radio.FakeRadio.Companion.noAccess
 import app.quranradio.radio.RadioAction.AbandonFocus
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.EndService
 import app.quranradio.radio.RadioAction.RequestFocus
 import app.quranradio.radio.RadioAction.SetMuted
@@ -88,7 +89,7 @@ class FocusTest {
         radio.sessions(access(otherPlaying = true))
         radio.advance(30_000)
         radio.focus(FocusChange.GAIN)
-        assertEquals(listOf(SetMuted(true), Disconnect, Connect(OFFICIAL)), radio.done())
+        assertEquals(listOf(SetMuted(true), Hold, Connect(OFFICIAL)), radio.done())
     }
 
     @Test fun lossWithoutAccessGivesWayAtOnce() {
@@ -199,7 +200,7 @@ class FocusTest {
         radio.playing()
         radio.carPlayMusicStarts()
         assertEquals(Phase.YIELDED, radio.phase)
-        assertEquals(listOf(SetMuted(true), Disconnect, AbandonFocus), radio.done())
+        assertEquals(listOf(SetMuted(true), Hold, AbandonFocus), radio.done())
         assertTrue(radio.timers.isEmpty())
     }
 
