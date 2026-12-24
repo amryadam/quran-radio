@@ -57,11 +57,11 @@ class YieldTest {
         assertTrue(radio.actions.isEmpty())
     }
 
-    @Test fun itComesBackTwoSecondsAfterTheMusic() {
+    @Test fun itComesBackOneSecondAfterTheMusic() {
         radio.yielded()
         radio.advance(60_000)
         radio.carPlayPauses()
-        radio.advance(1_999)
+        radio.advance(999)
         assertStillWaiting()
         assertTrue(radio.ready)
         radio.advance(1)
@@ -78,16 +78,16 @@ class YieldTest {
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    @Test fun aNewSongWithinTwoSecondsStartsTheWaitAgain() {
+    @Test fun aNewSongWithinOneSecondStartsTheWaitAgain() {
         radio.yielded()
         radio.carPlayPauses()
-        radio.advance(1_500)
+        radio.advance(600)
         radio.sessions(access(carPlayPlaying = true))
         assertFalse(Timer.QUIET in radio.timers)
         radio.advance(180_000)
         assertStillWaiting()
         radio.carPlayPauses()
-        radio.advance(1_999)
+        radio.advance(999)
         assertStillWaiting()
         radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
@@ -96,16 +96,16 @@ class YieldTest {
     @Test fun aFurtherChangeThatStaysQuietDoesNotRestartTheTimer() {
         radio.yielded()
         radio.carPlayPauses()
-        radio.advance(1_500)
+        radio.advance(600)
         radio.sessions(access())
-        radio.advance(500)
+        radio.advance(400)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
     @Test fun aCallOrSiriHoldsItBack() {
         radio.yielded()
         radio.carPlayPauses()
-        radio.advance(1_500)
+        radio.advance(600)
         radio.voice(call = true)
         radio.advance(300_000)
         assertStillWaiting()
@@ -164,7 +164,7 @@ class YieldTest {
         assertStillWaiting()
         assertTrue(radio.timers.isEmpty())
         radio.voice()
-        radio.advance(1_999)
+        radio.advance(999)
         assertStillWaiting()
         radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
@@ -202,7 +202,7 @@ class YieldTest {
         assertStillWaiting()
         assertEquals(setOf(Timer.QUIET), radio.timers)
         radio.musicActive = false
-        radio.advance(2_000)
+        radio.advance(1_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
@@ -212,7 +212,7 @@ class YieldTest {
         radio.musicActive = true
         radio.voice(media = true)
         radio.carPlayPauses()
-        radio.advance(2_000)
+        radio.advance(1_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
@@ -234,7 +234,7 @@ class YieldTest {
 
     private fun shortReturn() {
         radio.carPlayPauses()
-        radio.advance(2_000)
+        radio.advance(1_000)
         assertEquals(Phase.CONNECTING, radio.phase)
         radio.advance(9_999 - 3_000)
         radio.carPlayMusicStarts()
@@ -263,7 +263,7 @@ class YieldTest {
         radio.yielded()
         repeat(4) {
             radio.carPlayPauses()
-            radio.advance(2_000 + 10_000)
+            radio.advance(1_000 + 10_000)
             radio.carPlayMusicStarts()
             assertEquals(Phase.YIELDED, radio.phase)
         }
