@@ -28,14 +28,18 @@ class TextSize(private val metrics: DisplayMetrics) {
     }
 
     /**
-     * Leaves out whole words at the end until the text fits. Android would cut within an Arabic word, and the
-     * letter there takes another shape that no longer fits.
+     * Leaves out whole words at the end until the text fits, or gives null when not even one word does.
+     * Android would cut within an Arabic word, and the letter there takes another shape that no longer fits.
+     * What stands before an isolated title is never shortened.
+     *
+     * Examples: "a long title" -> "a long…", "1:30 PM  <a long title>" -> "1:30 PM  <a long…>" or null.
      */
-    fun shorten(text: String, sp: Float, medium: Boolean, widthDp: Float): String {
+    fun shorten(text: String, sp: Float, medium: Boolean, widthDp: Float): String? {
         if (width(text, sp, medium) <= widthDp) return text
+        val before = text.take(text.indexOf(ISOLATE_START) + 1)
         val end = if (text.endsWith(ISOLATE_END)) ISOLATE_END else ""
-        return generateSequence(text.trimEnd()) { it.substringBeforeLast(' ', "").trimEnd().ifEmpty { null } }
-            .drop(1).map { "$it…$end" }.firstOrNull { width(it, sp, medium) <= widthDp } ?: text
+        return generateSequence(text.drop(before.length).trimEnd()) { it.substringBeforeLast(' ', "").trimEnd().ifEmpty { null } }
+            .drop(1).map { "$before$it…$end" }.firstOrNull { width(it, sp, medium) <= widthDp }
     }
 
     private fun paint(sp: Float, medium: Boolean) = paint.apply {
@@ -44,6 +48,7 @@ class TextSize(private val metrics: DisplayMetrics) {
     }
 
     private companion object {
+        const val ISOLATE_START = '\u2067'
         const val ISOLATE_END = "\u2069"
         val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }

@@ -15,6 +15,7 @@ They share one document because the prayer widget is the reason for the only ala
 - Old programme data never stays on a widget while the radio is stopped or waits for CarPlay music.
 - No letter is cut.
   A line that does not fit is left out, and only a programme title may lose whole words at its end.
+  The next programme is left out when not one word of its title fits beside its time.
 - The app never sends a colour to a widget.
 - There is one alarm.
   It exists only while a prayer widget is placed, and it never wakes a sleeping car.

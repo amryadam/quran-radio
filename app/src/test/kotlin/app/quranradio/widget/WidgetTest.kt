@@ -142,6 +142,18 @@ class WidgetTest {
         assertNull(wide(playing, WidgetPublisher.TIME_FROM_DP - 1).line(R.id.widget_programme_time))
     }
 
+    /** A time without a title says nothing. */
+    @Test fun theNextProgrammeLosesWordsOnlyInItsTitle() {
+        val model = model(playing).copy(next = "1:30 PM  \u2067جولة طويلة في كتاب\u2069")
+        val lines = (150..500 step 10).map { width ->
+            publisher(model).wide(model, 250, width).apply(context, FrameLayout(context)).line(R.id.widget_next)
+        }
+        assertEquals(
+            setOf(null) + listOf("جولة…", "جولة طويلة…", "جولة طويلة في…", "جولة طويلة في كتاب").map { "1:30 PM  \u2067$it\u2069" },
+            lines.toSet(),
+        )
+    }
+
     /** The home screen gives the widest and lowest size for landscape, and the narrowest and highest for portrait. */
     @Test fun theSizeIsTheOneOfTheOrientation() {
         val title = "حديث المساء عن الكتب"
