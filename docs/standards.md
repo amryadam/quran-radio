@@ -1,26 +1,61 @@
 # Engineering standards
 
-Posture, stack conventions, the Code Comments Standard, and automated checks for `quran-radio` (`generic`).
+Posture, stack conventions, the Code Comments Standard, and automated checks for Quran Radio, an Android app in Kotlin.
 
 ## Posture
 
-- Target the current stable toolchain for `generic`; avoid defending obsolete compatibility floors.
+- Target the current stable toolchain for Kotlin and Android; avoid defending obsolete compatibility floors.
 - Delete unused code rather than deprecating it, and migrate call sites directly instead of adding compatibility shims or fallback wrappers unless a task explicitly requires one.
 - Keep configuration explicit and validated at startup rather than reading ad hoc environment variables across modules.
 
 <!-- STACK_STANDARDS_START -->
-## Stack conventions (Generic)
+## Stack conventions (Kotlin and Android)
 
-- **Toolchain and fast CI check:** keep build and lint steps deterministic and fast.
-  `.github/workflows/flow.yml` runs `shellcheck` across tracked shell scripts and `.githooks/`, and runs `scripts/lint.sh` if present, without running test suites on CI.
-- **Boundaries and config:** keep module interfaces explicit, validate configuration at process startup, and maintain a clean multi-stage `Dockerfile` for `linux/arm64` container builds.
-- **Local verification:** add an executable `scripts/verify` when the project grows automated tests so `.githooks/pre-push` runs them automatically before pushes to `dev`.
+### Shape of the code
+
+- **One module, one class that connects:** `AppGraph` makes every part and hands it what it needs.
+  There is no dependency injection library.
+- **Decide in pure Kotlin, act at the edge:** rules live in classes without Android imports, such as `RadioMachine`, `BootStart` and `CairoTime`.
+  Android stays behind a small interface that a test can replace.
+- **Clocks are handed in:** use `Clocks` or a function, never `Instant.now()` or `SystemClock` inside a rule.
+- **Facts first, words last:** view models and readers give facts, and a plain function turns them into texts through `RadioTexts`.
+- **State is a `StateFlow` of an immutable data class**, and only its owner can write it.
+- **A new library needs a reason:** use what Android already has, such as `org.json` and `HttpURLConnection`, before adding one.
+
+### Android rules
+
+- **Main thread:** no disk and no network.
+  Blocking work runs on `Dispatchers.IO`, and saved values are loaded once and then answered from memory.
+- **Broadcasts:** a receiver that starts work holds its broadcast with `holdWhile`.
+  `BootReceiver` holds its own, because it may have to wait for the unlock.
+- **Before the unlock:** only `BootReceiver` runs, and it touches no normal storage.
+- **Android 9 comes first:** `minSdk` is 28.
+  Guard a newer API with `Build.VERSION.SDK_INT`, or use the AndroidX version of it.
+- **Work only for something shown or heard:** collect flows with the lifecycle of the page, and release players, callbacks and timers when their reason ends.
+- **Files:** write to a second file and rename it, because the car can lose power at any moment.
+- **Requests:** set timeouts, a size limit and the user agent `QuranRadio/1.0`.
+  Never log an address or the message of an exception, only its class name.
+- **Texts:** every string is in `values/` and `values-ar/`, and is read through `RadioTexts`, not from the context of the car.
+- **Colours:** every colour is in `res/values/colors.xml`, for night and for day.
+  Only the icon drawings are plain white.
+
+### Files and style
+
+- Every Kotlin source file starts with `// SPDX-License-Identifier: GPL-3.0-only`.
+  XML, Gradle, TOML, properties, shell and Python files carry the same line in their own comment form.
+- The code style is `official`, set in `gradle.properties`.
+- Versions stand only in `gradle/libs.versions.toml`.
+- Limits and times are named constants beside the code that uses them.
+- A test name is a sentence in camel case, such as `aStoppedRadioLeavesNothingRunning`.
 
 ### Comment syntax and limits
 
-- **Summary first:** open every module, type, or function doc comment with 1–2 plain-English sentences stating its current contract.
-- **ASCII diagrams and contract labels:** keep ASCII flow or state diagrams to plain ASCII (`->`, `+--`, `|--`, `|`, `-`) at most 68 columns wide, and attach labeled contract lines (`Preconditions:`, `Guarantees:`, `Side effects:`, `Throws:`, `Examples:`) on non-trivial functions.
-- **Landmarks and bans:** mark multi-step orchestrating functions (~25+ lines) with numbered phase comments (`// 1. ...` or `# 1. ...`), and obey all bans on locators, refactor history, debugging diaries, and ALL-CAPS emphasis words.
+- **KDoc (`/** */`) for types and functions:** one or two plain sentences that say what it does or guarantees now.
+  Leave it out where the name says it all.
+- **Line comments (`//`) for a reason that the code cannot show**, such as a habit of Android 9 or of a car.
+- **Structure:** use a fenced `text` block of at most 68 columns for a diagram, and a Markdown table for a decision matrix.
+- **The scanner does not read `.kt` and `.kts` files.**
+  All rules below still hold for them, and a reviewer checks them.
 <!-- STACK_STANDARDS_END -->
 
 ## Comments

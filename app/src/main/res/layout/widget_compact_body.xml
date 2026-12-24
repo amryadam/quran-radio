@@ -1,0 +1,126 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="4dp">
+
+    <LinearLayout
+        android:id="@+id/widget_words"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_name"
+            style="@style/WidgetLine"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/widget_live"
+            style="@style/WidgetLine"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="?attr/widgetSound" />
+
+        <TextView
+            android:id="@+id/widget_state"
+            style="@style/WidgetSecondLine"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="2" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_play"
+        style="@style/WidgetButton"
+        android:layout_width="80dp"
+        android:background="@drawable/widget_play">
+
+        <ImageView
+            android:id="@+id/widget_play_icon"
+            android:layout_width="35dp"
+            android:layout_height="35dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_play"
+            android:tint="?attr/widgetOnSound" />
+
+        <TextView
+            android:id="@+id/widget_play_text"
+            style="@style/WidgetButtonText"
+            android:textColor="?attr/widgetOnSound" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_stop"
+        style="@style/WidgetButton"
+        android:layout_width="80dp"
+        android:background="@drawable/widget_stop">
+
+        <ImageView
+            android:id="@+id/widget_stop_icon"
+            android:layout_width="35dp"
+            android:layout_height="35dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_stop"
+            android:tint="?attr/widgetText" />
+
+        <TextView
+            android:id="@+id/widget_stop_text"
+            style="@style/WidgetButtonText"
+            android:textColor="?attr/widgetText" />
+    </LinearLayout>
+
+    <!-- The whole widget, when there is no room for words. -->
+    <LinearLayout
+        android:id="@+id/widget_only_play"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_play"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="35dp"
+            android:layout_height="35dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_play"
+            android:tint="?attr/widgetOnSound" />
+
+        <TextView
+            android:id="@+id/widget_only_play_text"
+            style="@style/WidgetButtonText"
+            android:layout_marginStart="8dp"
+            android:textColor="?attr/widgetOnSound" />
+    </LinearLayout>
+
+    <!-- The whole widget, when there is no room for words. -->
+    <LinearLayout
+        android:id="@+id/widget_only_stop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_stop"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="35dp"
+            android:layout_height="35dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_stop"
+            android:tint="?attr/widgetText" />
+
+        <TextView
+            android:id="@+id/widget_only_stop_text"
+            style="@style/WidgetButtonText"
+            android:layout_marginStart="8dp"
+            android:textColor="?attr/widgetText" />
+    </LinearLayout>
+</LinearLayout>

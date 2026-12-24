@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <color name="ground">@color/day_ground</color>
+    <color name="row">@color/day_row</color>
+    <color name="small_button">@color/day_small_button</color>
+    <color name="on_air">@color/day_on_air</color>
+    <color name="stop">@color/day_stop</color>
+    <color name="stop_line">@color/day_stop_line</color>
+    <color name="text">@color/day_text</color>
+    <color name="second_text">@color/day_second_text</color>
+    <color name="source_text">@color/day_source_text</color>
+    <color name="quiet_title">@color/day_quiet_title</color>
+    <color name="tick">@color/day_tick</color>
+    <color name="sound">@color/day_sound</color>
+    <color name="on_sound">@color/day_on_sound</color>
+    <color name="time">@color/day_time</color>
+    <color name="on_time">@color/day_on_time</color>
+    <color name="switch_off">@color/day_switch_off</color>
+    <color name="widget_ground">@color/day_widget_ground</color>
+</resources>

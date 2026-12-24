@@ -17,3 +17,23 @@ build/
 dist/
 out/
 *.log
+
+# SPDX-License-Identifier: GPL-3.0-only
+.gradle/
+.idea/
+.kotlin/
+build/
+local.properties
+
+# The release key and its passwords
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+signing.properties
+
+# What a car reports can hold addresses, tokens and positions
+*.log
+captures/
+dumps/
