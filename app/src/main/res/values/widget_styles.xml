@@ -1,0 +1,74 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <!-- The home screen looks these up itself, so a widget follows the car even when the app is not running. -->
+    <attr name="widgetGround" format="color" />
+    <attr name="widgetText" format="color" />
+    <attr name="widgetSecondText" format="color" />
+    <attr name="widgetSound" format="color" />
+    <attr name="widgetOnSound" format="color" />
+    <attr name="widgetTime" format="color" />
+    <attr name="widgetOnAir" format="color" />
+
+    <style name="WidgetAsCar">
+        <item name="widgetGround">@color/widget_ground</item>
+        <item name="widgetText">@color/text</item>
+        <item name="widgetSecondText">@color/second_text</item>
+        <item name="widgetSound">@color/sound</item>
+        <item name="widgetOnSound">@color/on_sound</item>
+        <item name="widgetTime">@color/time</item>
+        <item name="widgetOnAir">@color/on_air</item>
+    </style>
+
+    <style name="WidgetDark">
+        <item name="widgetGround">@color/night_widget_ground</item>
+        <item name="widgetText">@color/night_text</item>
+        <item name="widgetSecondText">@color/night_second_text</item>
+        <item name="widgetSound">@color/night_sound</item>
+        <item name="widgetOnSound">@color/night_on_sound</item>
+        <item name="widgetTime">@color/night_time</item>
+        <item name="widgetOnAir">@color/night_on_air</item>
+    </style>
+
+    <style name="WidgetLight">
+        <item name="widgetGround">@color/day_widget_ground</item>
+        <item name="widgetText">@color/day_text</item>
+        <item name="widgetSecondText">@color/day_second_text</item>
+        <item name="widgetSound">@color/day_sound</item>
+        <item name="widgetOnSound">@color/day_on_sound</item>
+        <item name="widgetTime">@color/day_time</item>
+        <item name="widgetOnAir">@color/day_on_air</item>
+    </style>
+
+    <style name="WidgetLine">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:breakStrategy">simple</item> <!-- as TextSize measures -->
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">start</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">?attr/widgetText</item>
+        <item name="android:textSize">24sp</item>
+    </style>
+
+    <style name="WidgetSecondLine" parent="WidgetLine">
+        <item name="android:textColor">?attr/widgetSecondText</item>
+    </style>
+
+    <!-- Medium, the heavier of the two weights that can be read at a glance. -->
+    <style name="WidgetTitle" parent="WidgetLine">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">32sp</item>
+    </style>
+
+    <style name="WidgetButton">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="WidgetButtonText" parent="WidgetLine">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

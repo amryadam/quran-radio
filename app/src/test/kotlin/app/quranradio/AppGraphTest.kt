@@ -71,7 +71,11 @@ class AppGraphTest {
             val graph = context.graph
             onMain { graph.load() }
             graph.log.add("a line")
+            graph.settings.update { it.copy(steadyVolume = false) }
+            graph.usage.update()
             graph.schedule.nextCheck(Instant.now())
+            graph.details.read()
+            graph.redrawWidgets()
             onMain { graph.controller.play(StartKind.AUTOMATIC) }
             shadowOf(Looper.getMainLooper()).idle()
             graph.controller.stop()

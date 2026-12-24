@@ -12,9 +12,10 @@ class SilentPlayer : StreamPlayer {
     override fun disconnect() { calls += "disconnect" }
 }
 
-/** The real app without the two parts that reach the internet. robolectric.properties gives it to every test. */
+/** The real app without the three parts that reach the internet. robolectric.properties gives it to every test. */
 open class TestApp : QuranRadioApp() {
     val player = SilentPlayer()
 
-    override fun newGraph() = AppGraph(this, player, { throw IOException("no internet") })
+    override fun newGraph() =
+        AppGraph(this, player, { throw IOException("no internet") }, { throw IOException("no internet") })
 }
