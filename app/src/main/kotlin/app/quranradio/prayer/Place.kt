@@ -16,8 +16,8 @@ data class Place(val lat: Double, val lng: Double, val city: String?)
  * wrong prayer times are worse than none, and a phone abroad or a VPN gives a place far away.
  *
  * Examples, for a car in Asia/Riyadh:
- * `latitude "24.7136", longitude "46.6753", timezone "Asia/Riyadh"` -> `24.71, 46.68`,
- * the same with `timezone "Europe/Berlin"` -> null, `latitude "nil"` -> null.
+ * `latitude "24.7136", longitude "46.6753", accuracy 20, timezone "Asia/Riyadh"` -> `24.71, 46.68`,
+ * the same with `timezone "Europe/Berlin"` or with `accuracy 1000` -> null, `latitude "nil"` -> null.
  */
 fun placeFrom(body: String, now: Instant, carZone: ZoneId): Place? {
     if (body.count { it == '{' || it == '[' } > MAX_BRACKETS) return null // the parser calls itself for each level
@@ -27,6 +27,8 @@ fun placeFrom(body: String, now: Instant, carZone: ZoneId): Place? {
         if (zone.rules.getOffset(now) != carZone.rules.getOffset(now)) return null
         val lat = degrees(answer, "latitude", 90.0) ?: return null
         val lng = degrees(answer, "longitude", 180.0) ?: return null
+        val kilometres = number(answer, "accuracy") ?: return null
+        if (kilometres !in 0.0..LARGEST_ERROR_KM) return null
         if (lat == 0.0 && lng == 0.0) null else Place(lat, lng, city(answer.opt("city")))
     } catch (_: JSONException) {
         null
@@ -39,7 +41,10 @@ fun placeFrom(body: String, now: Instant, carZone: ZoneId): Place? {
 internal fun rounded(degrees: Double) = (degrees * 100).roundToInt() / 100.0
 
 private fun degrees(answer: JSONObject, field: String, limit: Double): Double? =
-    answer.optString(field).takeIf(NUMBER::matches)?.toDouble()?.takeIf { it in -limit..limit }?.let(::rounded)
+    number(answer, field)?.takeIf { it in -limit..limit }?.let(::rounded)
+
+private fun number(answer: JSONObject, field: String): Double? =
+    answer.optString(field).takeIf(NUMBER::matches)?.toDouble()
 
 /** Without signs that cannot be seen: they could break the line or turn its direction. */
 private fun city(value: Any?): String? = (value as? String)
@@ -55,4 +60,7 @@ private val UNSEEN = setOf(
     CharCategory.CONTROL, CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR,
 )
 private const val MAX_CITY = 40
+
+/** 100 km to the east or west are about 4 minutes in a prayer time. */
+private const val LARGEST_ERROR_KM = 100.0
 private const val MAX_BRACKETS = 20

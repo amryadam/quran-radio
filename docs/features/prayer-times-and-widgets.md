@@ -89,6 +89,8 @@ User-Agent: QuranRadio/1.0
 It takes a place only if all of this is true:
 
 - Both numbers are plain, in range, and not 0 and 0.
+- It says that it is right to at most 100 km, which is about 4 minutes in a prayer time.
+  If only the country is known, the answer is the middle of it.
 - Its time zone has the same offset from UTC at this moment as the zone of the car.
   A phone abroad and a VPN give a place far away, and wrong prayer times are worse than none.
 

@@ -44,7 +44,7 @@ class ApproximatePositionTest {
     private val log = FakeLog()
     private lateinit var network: FakeNetwork
 
-    private val good = """{"ip":"192.0.2.1","city":"Riyadh","latitude":"24.7136","longitude":"46.6753","timezone":"Asia/Riyadh"}"""
+    private val good = """{"ip":"192.0.2.1","city":"Riyadh","latitude":"24.7136","longitude":"46.6753","accuracy":20,"timezone":"Asia/Riyadh"}"""
     private val asked = AtomicInteger()
     private val finished = AtomicInteger()
     @Volatile private var answer: () -> String = { good }

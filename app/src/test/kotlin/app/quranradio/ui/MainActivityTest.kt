@@ -154,7 +154,7 @@ class MainActivityTest {
             .setProviderEnabled(LocationManager.GPS_PROVIDER, false)
         val zone = ZoneId.systemDefault().id
         (context as TestApp).place =
-            { """{"city":"Riyadh","latitude":"24.7136","longitude":"46.6753","timezone":"$zone"}""" }
+            { """{"city":"Riyadh","latitude":"24.7136","longitude":"46.6753","accuracy":20,"timezone":"$zone"}""" }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.onNodeWithText("Show prayer times").assertIsDisplayed()
             val callbacks = shadowOf(context.getSystemService(ConnectivityManager::class.java)).networkCallbacks
