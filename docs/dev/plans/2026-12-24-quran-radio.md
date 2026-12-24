@@ -391,7 +391,7 @@ In Task 16 only the build and the signature check were tried.
 | 1 to 16, 18 to 36, 39 | Done |
 | 17, 37 | Open, because they need the car |
 | 38 | Only if the first start in the car takes more than 1.5 s |
-| 40 | Open. It begins with the user's yes for the upload |
+| 40 | Begun. The user said yes to the upload, chose the version 0.1.0, and wanted the APK published before the test in the car |
 
 Three reviews at the end found faults in this plan's code, and they are corrected in the repository.
 Where the code here differs from the files of the repository, the files count.
@@ -925,7 +925,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "0.1.0"
         // A car clock earlier than this day is not set yet.
         buildConfigField("long", "BUILD_EPOCH_DAY", "${LocalDate.now().toEpochDay()}L")
         buildConfigField("String", "UPDATE_REPOSITORY", "\"\"") // a debug build has another key, so nothing could update it
@@ -22238,8 +22238,8 @@ A public tag cannot be taken back, so everything that can fail comes before it:
 - Create: `tools/update_json.py`
 - Create: `tools/publish.sh`
 - Create: `tools/release-test.sh`
-- Create: `release-notes/1.0.0.en.txt`
-- Create: `release-notes/1.0.0.ar.txt`
+- Create: `release-notes/0.1.0.en.txt`
+- Create: `release-notes/0.1.0.ar.txt`
 
 **Interfaces:**
 
@@ -22456,16 +22456,16 @@ Create `tools/release-test.sh`.
 It tries each refusal of the two scripts once, and the good way, in throwaway repositories with stand-ins for Gradle, `curl` and `gh`.
 The file in the repository is the reference, so it is not repeated here.
 
-Create `release-notes/1.0.0.en.txt`:
+Create `release-notes/0.1.0.en.txt`:
 
 ```text
-The first version.
+The first version. It has not been tried in a car yet.
 ```
 
-Create `release-notes/1.0.0.ar.txt`:
+Create `release-notes/0.1.0.ar.txt`:
 
 ```text
-الإصدار الأول.
+الإصدار الأول. لم يُجرَّب في سيارة بعد.
 ```
 
 ```shell
@@ -22478,13 +22478,13 @@ The numbers are those of the trial build of this plan.
 ```json
 {
   "versionCode": 1,
-  "versionName": "1.0.0",
+  "versionName": "0.1.0",
   "minSdk": 28,
   "size": 3890316,
   "sha256": "6079086f05ed4dea4bb47e0e3c0f84d0233e95109ea33b6e0f1ffddb2fc5f8f1",
   "notes": {
-    "en": "The first version.",
-    "ar": "الإصدار الأول."
+    "en": "The first version. It has not been tried in a car yet.",
+    "ar": "الإصدار الأول. لم يُجرَّب في سيارة بعد."
   }
 }
 ```
@@ -22511,8 +22511,8 @@ git add \
   tools/update_json.py \
   tools/publish.sh \
   tools/release-test.sh \
-  release-notes/1.0.0.en.txt \
-  release-notes/1.0.0.ar.txt
+  release-notes/0.1.0.en.txt \
+  release-notes/0.1.0.ar.txt
 git commit -m "Add the release tools"
 ```
 
@@ -22542,7 +22542,7 @@ Two open points belong to the user before the first push:
 - Produces:
 
 ```text
-// Version 1.0.0 on GitHub, and a car that updated itself to 1.1.0
+// Version 0.1.0 on GitHub, and a car that updated itself to 0.2.0
 ```
 
 - [ ] **Step 1: Name the repository**
@@ -22573,7 +22573,7 @@ git switch --detach origin/main
 tools/release.sh build --first-release
 ```
 
-Expected: `Built v1.0.0 from` and the commit, and then the two commands for the tag.
+Expected: `Built v0.1.0 from` and the commit, and then the two commands for the tag.
 No tag is public yet, so a failure here costs nothing: correct it, merge it into `main`, and run the script again.
 
 - [ ] **Step 4: The user tags that commit and pushes only the tag**
@@ -22581,8 +22581,8 @@ No tag is public yet, so a failure here costs nothing: correct it, merge it into
 The script printed these lines with the real commit.
 
 ```shell
-git tag v1.0.0 COMMIT
-git push origin refs/tags/v1.0.0
+git tag v0.1.0 COMMIT
+git push origin refs/tags/v0.1.0
 ```
 
 - [ ] **Step 5: Pack the release**
@@ -22609,11 +22609,11 @@ tools/publish.sh
 ```
 
 Expected: `Published.`
-Open the release page: two files, and a link to the source code of `v1.0.0`.
+Open the release page: two files, and a link to the source code of `v0.1.0`.
 
 - [ ] **Step 8: Make a second version to try the update**
 
-In `app/build.gradle.kts` set `versionCode = 2` and `versionName = "1.1.0"`, and write `release-notes/1.1.0.en.txt` and `release-notes/1.1.0.ar.txt`.
+In `app/build.gradle.kts` set `versionCode = 2` and `versionName = "0.2.0"`, and write `release-notes/0.2.0.en.txt` and `release-notes/0.2.0.ar.txt`.
 Merge it into `main` as before, and repeat Steps 3, 4, 5 and 7 for it, without `--first-release`.
 The script reads the published version 1 and accepts 2.
 
@@ -22623,7 +22623,7 @@ Do it while parked, with the radio playing.
 
 | Step | What should happen |
 |---|---|
-| Connect the car to a Wi-Fi with the radio on | Within a minute the log says `Update check: 1.1.0`. The settings row "About" says "Update available" |
+| Connect the car to a Wi-Fi with the radio on | Within a minute the log says `Update check: 0.2.0`. The settings row "About" says "Update available" |
 | Tap "Download" | The size grows, and "Cancel" works |
 | Tap "Install" | For a moment there is no button. Then Android asks whether to install, and "Cancel" is there. If the car does not allow it, the card says how |
 | Confirm | The app is replaced, and the radio comes back by itself |
