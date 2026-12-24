@@ -53,7 +53,7 @@ class HomeModelTest {
         assertEquals("أ", model.programmeTitle)
         assertEquals("From the broadcaster's schedule", model.sourceNote)
         assertEquals("ب", model.next!!.value)
-        assertFalse(model.waitsForCarPlay)
+        assertFalse(model.offersStayStopped)
     }
 
     @Test fun stoppedShowsTheScheduleButNoSession() {
@@ -97,8 +97,16 @@ class HomeModelTest {
     @Test fun waitingForCarPlayOffersPlayAndStayStopped() {
         val model = model(RadioState(wanted = true, online = true, gate = Gate.CARPLAY_MUSIC))
         assertTrue(model.offersPlay)
-        assertTrue(model.waitsForCarPlay)
+        assertTrue(model.offersStayStopped)
         assertEquals("The radio comes back by itself", model.stateLine)
+    }
+
+    /** Play and Stay stopped again, because the large button cannot be Stop at the same time. */
+    @Test fun aLossThatOnlyTheDriverCanEndOffersBothToo() {
+        val model = model(RadioState(wanted = true, online = true, focus = Focus.LOST_FOR_NOW, needsTap = true))
+        assertEquals("Paused. Tap Play to go on", model.state)
+        assertTrue(model.offersPlay)
+        assertTrue(model.offersStayStopped)
     }
 
     @Test fun aGapIsNamedAndTheNextProgrammeStays() {

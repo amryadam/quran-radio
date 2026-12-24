@@ -60,6 +60,7 @@ With larger text it scrolls instead of losing its end.
 | Width below 600 dp | One column that scrolls |
 
 While the radio waits for CarPlay music, the large button is Play, and a second button says "Stay stopped".
+It is the same when only a tap can bring the radio back.
 
 ## Dial
 

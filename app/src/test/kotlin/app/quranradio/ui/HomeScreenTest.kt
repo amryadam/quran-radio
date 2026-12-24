@@ -105,7 +105,7 @@ class HomeScreenTest {
     }
 
     private fun longTextsFit(low: Boolean) {
-        show { HomeScreen(longHome.copy(waitsForCarPlay = true, offersPlay = true), actions, picture) }
+        show { HomeScreen(longHome.copy(offersStayStopped = true, offersPlay = true), actions, picture) }
         button("Play").isInside().assertHeightIsAtLeast(96.dp).assertWidthIsAtLeast(96.dp)
         button("Stay stopped").isInside().assertHeightIsAtLeast(76.dp)
         listOf(longHome.state, longHome.programmeTitle!!, longHome.sourceNote!!, "1 h 17 min left", "10:51 PM", "in 10 h 42 min", "Next prayer")
@@ -128,7 +128,7 @@ class HomeScreenTest {
     }
 
     @Test fun buttonsAreLargeAndDoWhatTheySay() {
-        show { HomeScreen(fullHome.copy(offersPlay = true, waitsForCarPlay = true), actions) }
+        show { HomeScreen(fullHome.copy(offersPlay = true, offersStayStopped = true), actions) }
         button("Play").assertHeightIsAtLeast(96.dp).performClick()
         listOf("Stay stopped", "Today", "Settings").forEach { button(it).assertHeightIsAtLeast(76.dp).performClick() }
         assertEquals(listOf("play", "stop", "today", "settings"), done)

@@ -75,7 +75,7 @@ fun HomeScreen(model: HomeModel, actions: HomeActions, picture: ImageBitmap? = n
                     inside.heightIn(min = sizes.body.dp),
                     horizontalArrangement = Arrangement.spacedBy(HomeSizes.COLUMN_GAP.dp),
                 ) {
-                    RadioButtons(model.offersPlay, model.waitsForCarPlay, actions, sizes)
+                    RadioButtons(model.offersPlay, model.offersStayStopped, actions, sizes)
                     if (picture != null && sizes.pictureWidth > 0) {
                         Picture(picture, Modifier.size(sizes.pictureWidth.dp, sizes.pictureHeight.dp))
                     }
@@ -96,7 +96,7 @@ private fun Narrow(
     State(model.state, model.stateLine, model.live, inside)
     Row(inside, horizontalArrangement = Arrangement.spacedBy(HomeSizes.BETWEEN.dp)) { PageButtons(actions) }
     LargeButton(model.offersPlay, actions, inside.height(120.dp))
-    if (model.waitsForCarPlay) StayStopped(actions, inside.height(HomeSizes.TOUCH.dp))
+    if (model.offersStayStopped) StayStopped(actions, inside.height(HomeSizes.TOUCH.dp))
     picture?.let { Picture(it, inside.height(180.dp)) }
     Programme(model, sizes, inside.height(sizes.body.dp))
     Prayers(model, actions, sizes.copy(dateLines = 3), inside)
@@ -127,9 +127,9 @@ private fun State(state: String, line: String, live: Boolean, modifier: Modifier
 }
 
 @Composable
-private fun RadioButtons(offersPlay: Boolean, waitsForCarPlay: Boolean, actions: HomeActions, sizes: HomeSizes) {
+private fun RadioButtons(offersPlay: Boolean, offersStayStopped: Boolean, actions: HomeActions, sizes: HomeSizes) {
     val between = Arrangement.spacedBy(HomeSizes.BETWEEN.dp)
-    if (!waitsForCarPlay) {
+    if (!offersStayStopped) {
         LargeButton(offersPlay, actions, Modifier.size(HomeSizes.BUTTON.dp, sizes.body.dp))
     } else if (sizes.stayUnderPlay) {
         Column(Modifier.size(HomeSizes.BUTTON.dp, sizes.body.dp), between) {

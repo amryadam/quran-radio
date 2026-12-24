@@ -72,7 +72,7 @@ class ScreenshotTest(private val language: AppLanguage, private val night: Boole
         HomeScreen(
             home.copy(
                 state = texts[R.string.state_yielded], stateLine = texts[R.string.comes_back],
-                live = false, offersPlay = true, waitsForCarPlay = true,
+                live = false, offersPlay = true, offersStayStopped = true,
             ),
             actions, picture,
         )
