@@ -8,11 +8,14 @@ import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
 import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
 import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.os.Bundle
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.core.os.bundleOf
 import app.quranradio.FakeClocks
@@ -39,7 +42,9 @@ import app.quranradio.ui.MainActivity
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,6 +164,27 @@ class WidgetTest {
         listOf("land", "port").forEach {
             assertEquals("250 x 110 and zeros", "حديث المساء…" to null, drawn(it, *low, *zero))
         }
+    }
+
+    /** The app decides what fits, so new letters or a turned screen need a new drawing. */
+    @Test fun aNewTextSizeDensityOrOrientationRedrawsTheWidgets() {
+        val manager = AppWidgetManager.getInstance(context)
+        val id = shadowOf(manager).createWidget(WideWidget::class.java, R.layout.widget_wide_ltr)
+        onMain { context.graph.redrawWidgets().join() }
+        fun redrawnAfter(change: Configuration.() -> Unit): Boolean {
+            manager.updateAppWidget(id, RemoteViews(context.packageName, R.layout.widget_compact_ltr))
+            val new = Configuration(context.resources.configuration).apply(change)
+            (context as Application).onConfigurationChanged(new)
+            shadowOf(Looper.getMainLooper()).idle()
+            return shadowOf(manager).getViewFor(id).findViewById<View>(R.id.widget_programme) != null
+        }
+        assertTrue("text size", redrawnAfter { fontScale = 1.3f })
+        assertTrue("density", redrawnAfter { fontScale = 1.3f; densityDpi = 240 })
+        assertTrue("orientation", redrawnAfter { fontScale = 1.3f; densityDpi = 240; orientation = Configuration.ORIENTATION_LANDSCAPE })
+        assertFalse("a keyboard changes nothing", redrawnAfter {
+            fontScale = 1.3f; densityDpi = 240; orientation = Configuration.ORIENTATION_LANDSCAPE
+            keyboard = Configuration.KEYBOARD_QWERTY
+        })
     }
 
     @Test fun compactShowsNameStateAndButton() {

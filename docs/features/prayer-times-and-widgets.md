@@ -76,6 +76,7 @@ A tap outside the button opens the app, except on "Play".
 - While the radio is wanted and does not yield, one timer waits for the next programme or prayer.
 - The home screen gives two sizes: the widest and lowest for landscape, and the narrowest and highest for portrait.
   The one of the current orientation is used, and a size that is not said is taken from the other one.
+- A new language, text size, density or orientation, and a change between day and night, redraw the widgets while the app runs.
 - There is a layout for each direction and each appearance, because the home screen may use another language than the app.
 - The layouts name their colours, and the home screen looks them up for day or night, also while the app does not run.
 - The content is sent inside `widget_frame`, so that the home screen looks the colours up again.

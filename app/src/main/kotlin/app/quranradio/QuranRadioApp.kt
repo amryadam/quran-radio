@@ -17,7 +17,7 @@ open class QuranRadioApp : Application() {
 
     private val unlocked get() = getSystemService(UserManager::class.java).isUserUnlocked
 
-    /** The language, and day or night, that the widgets were drawn for. */
+    /** What the widgets were drawn for. */
     private val shown = Configuration()
 
     override fun onCreate() {
@@ -31,8 +31,7 @@ open class QuranRadioApp : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val changed = shown.updateFrom(newConfig)
-        val matters = changed and (ActivityInfo.CONFIG_UI_MODE or ActivityInfo.CONFIG_LOCALE) != 0
-        if (matters && unlocked) graph.redrawWidgets()
+        if (changed and DRAWN_FOR != 0 && unlocked) graph.redrawWidgets()
     }
 
     /** Adds to Android's own rules: the log names all disk and network use on the main thread. */
@@ -40,6 +39,12 @@ open class QuranRadioApp : Application() {
         StrictMode.ThreadPolicy.Builder(StrictMode.getThreadPolicy())
             .detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build()
     )
+
+    private companion object {
+        /** The app chooses words, colours and what fits, so each of these needs a new drawing. */
+        const val DRAWN_FOR = ActivityInfo.CONFIG_UI_MODE or ActivityInfo.CONFIG_LOCALE or
+            ActivityInfo.CONFIG_FONT_SCALE or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_ORIENTATION
+    }
 }
 
 val Context.graph: AppGraph get() = (applicationContext as QuranRadioApp).graph
