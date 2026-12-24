@@ -1079,7 +1079,9 @@ enum class StreamSource(val url: String) {
 
 - Always start from the two addresses above.
   The addresses they lead to carry short-lived tokens and must never be saved, logged or written in code.
-- Turn the video track off in the player.
+- Turn the video track off in the player, and the track for data beside the sound.
+  Media3 wakes up 100 times a second for the second one, and nobody reads it.
+- Fix the speed at 1, so that a recitation is never stretched to follow the live sound.
 - Allow redirects from HTTPS to HTTP in the player's data source, because the relay needs it.
 - Allow plain HTTP for `radiojar.com` and its subdomains only.
 - Set the fixed name `QuranRadio/1.0` as the user agent for all requests.
@@ -1096,6 +1098,7 @@ enum class StreamSource(val url: String) {
 ```kotlin
 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+    .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
     .build()
 ```
 

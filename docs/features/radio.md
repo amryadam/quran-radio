@@ -222,6 +222,8 @@ The driver then hears the radio at once.
 - Android's "validated" flag is not needed, because the car has no Google services.
 
 `Media3StreamPlayer` switches off Media3's own focus handling and the video track.
+It also switches off the track for data beside the sound, because Media3 wakes up 100 times a second for such a track.
+The speed is fixed at 1, so a recitation is never stretched to follow the live sound.
 It holds 15 to 30 s of sound, and it exists only while it is connected or held.
 
 ## Timers
