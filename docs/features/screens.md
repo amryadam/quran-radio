@@ -18,7 +18,7 @@ The four pages, the dial, the texts, and the change between day and night.
 - The main screen works only for what changed, and the same texts draw nothing.
 - A page collects its data only while it can be seen.
 
-Tests hold most of these rules: `PaletteTest`, `RedrawTest`, `DayAndNightTest`, `HomeScreenTest` and `RadioTextsTest`.
+Tests hold most of these rules: `AlignmentTest`, `PaletteTest`, `RedrawTest`, `DayAndNightTest`, `HomeScreenTest` and `RadioTextsTest`.
 
 ## Pages
 
@@ -64,6 +64,8 @@ It keeps the page clear of the car's bars and scales everything in it.
 | 1200 x 480 dp | 1 | 1200 x 480 dp |
 | 1280 x 800 dp | 1.07 | 1200 x 750 dp |
 | A phone, 400 x 800 dp | 1 | 400 x 800 dp |
+
+`AlignmentTest` checks the edges of the pages in these windows, at text size 1 and 1.3.
 
 ## Home
 
