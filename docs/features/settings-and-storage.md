@@ -10,7 +10,7 @@ Where each file lies is in [architecture.md](../architecture.md#what-is-kept-on-
 - A broken file, a full disk or a lost battery never stops the app or the radio.
 - There is one DataStore object for each file.
 - An unknown saved name falls back to the default.
-- The event log never holds an address, a token, a title or the position.
+- The event log never holds an address, a token, a title, the position or a city.
 - Nothing here leaves the device, and Android's backup is off.
 
 ## Settings
@@ -49,7 +49,7 @@ Work that needs them goes through `whenLoaded`.
 
 ## Time and data
 
-`StoredUsageMeter` counts the listening time and the bytes received for streams, schedules, pictures and updates.
+`StoredUsageMeter` counts the listening time and the bytes received for streams, schedules, pictures, the approximate place and updates.
 
 - Listening time counts only in the phase `PLAYING`.
 - A session runs from a start to the next stop or giving way.
@@ -64,7 +64,7 @@ Work that needs them goes through `whenLoaded`.
 
 The log is there to find out later what the radio did, for example when the car's screen froze.
 
-- It holds changes of phase, focus, sessions, voices and network, stream failures, boot triggers, and results of schedule, picture and update.
+- It holds changes of phase, focus, sessions, voices and network, stream failures, boot triggers, and results of schedule, picture, approximate place and update.
 - While the radio plays it gets one line a minute.
   A missing minute shows that the app or the car stood still.
 - When it grows over 64 KB, the newest half is kept.

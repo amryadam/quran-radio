@@ -46,6 +46,8 @@ Tests hold most of these rules: `AlignmentTest`, `PaletteTest`, `RedrawTest`, `D
   "Show prayer times" then opens the page of the app in the car's settings, if the car has one.
 - A title or description on the main screen is cut between two words after 120 characters.
   That is a limit for a text beside a driving person.
+- "Sources and licences" on the About page names the service for the approximate place.
+  It also says when the last position was found, and for an approximate one that it comes from the internet connection and near which city.
 - "Adhan at Cairo's time, not yours" stands under a scheduled adhan when the car is not in Cairo's zone.
 
 ## Size of the screen

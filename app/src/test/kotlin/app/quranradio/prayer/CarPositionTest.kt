@@ -7,12 +7,15 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
+import app.quranradio.FakeLog
 import app.quranradio.MemoryValues
 import app.quranradio.mainScope
 import app.quranradio.onMain
 import app.quranradio.testContext
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,7 +34,10 @@ class CarPositionTest {
     private var now = Instant.parse("2026-12-24T10:00:00Z")
 
     private val values = MemoryValues()
-    private fun position() = CarPosition(context, values, mainScope, Handler(Looper.getMainLooper())) { now }
+    private val noInternet = PlaceSearch(
+        { throw IOException() }, { FakeNetwork(online = false, it) }, mainScope, { now }, { ZoneId.of("UTC") }, FakeLog(),
+    )
+    private fun position() = CarPosition(context, values, mainScope, Handler(Looper.getMainLooper()), noInternet) { now }
         .also { onMain { it.load() } }
 
     private fun allow() = shadowOf(context as Application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)

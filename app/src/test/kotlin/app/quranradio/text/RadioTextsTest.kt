@@ -3,6 +3,7 @@ package app.quranradio.text
 
 import android.app.Application
 import app.quranradio.R
+import app.quranradio.prayer.Position
 import app.quranradio.radio.EndReason
 import app.quranradio.radio.Focus
 import app.quranradio.radio.Gate
@@ -150,6 +151,38 @@ class RadioTextsTest {
         val now = Instant.EPOCH
         assertEquals("2 min left", english.timeLeft(now, now.plusSeconds(61)))
         assertEquals("1 min left", english.timeLeft(now, now.plusMillis(300)))
+    }
+
+    @Test fun theLastPositionSaysWhereItComesFrom() {
+        ShadowSettings.set24HourTimeFormat(true)
+        val english = RadioTexts.of(testContext(), AppLanguage.ENGLISH, riyadh)
+        val arabic = RadioTexts.of(testContext(), AppLanguage.ARABIC, riyadh)
+        val gps = Position(24.71, 46.68, Instant.parse("2026-12-24T22:30:00Z")) // already the next day in the car
+        assertEquals("Last position: Fri 25 December 01:30", english.lastPosition(gps))
+        assertEquals("آخر تحديد للموقع: الجمعة 25 ديسمبر 01:30", arabic.lastPosition(gps))
+        val city = gps.copy(approximate = true, city = "Riyadh")
+        assertEquals(
+            "Last position: Fri 25 December 01:30, near \u2068Riyadh\u2069. Approximate, from the internet connection",
+            english.lastPosition(city),
+        )
+        assertEquals(
+            "آخر تحديد للموقع: الجمعة 25 ديسمبر 01:30، قرب \u2068Riyadh\u2069. موقع تقريبي من اتصال الإنترنت",
+            arabic.lastPosition(city),
+        )
+        val noCity = gps.copy(approximate = true)
+        assertEquals(
+            "Last position: Fri 25 December 01:30. Approximate, from the internet connection",
+            english.lastPosition(noCity),
+        )
+        assertEquals(
+            "آخر تحديد للموقع: الجمعة 25 ديسمبر 01:30. موقع تقريبي من اتصال الإنترنت", arabic.lastPosition(noCity),
+        )
+    }
+
+    /** The name comes from a server, so it is only ever text. */
+    @Test fun aCityWithSignsOfAFormatIsShownAsItIs() {
+        val place = Position(24.71, 46.68, Instant.EPOCH, approximate = true, city = "%1\$s %d %")
+        assertTrue("near \u2068%1\$s %d %\u2069" in english.lastPosition(place))
     }
 
     @Test fun streams() {

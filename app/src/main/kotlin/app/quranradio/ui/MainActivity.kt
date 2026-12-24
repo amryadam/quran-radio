@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
         model: AboutViewModel = viewModel { AboutViewModel(graph.position.position, graph.log, graph::openLicence) },
         update: UpdateViewModel = viewModel { UpdateViewModel(graph.updates) },
     ) {
-        val lastPosition = model.position.collectAsStateWithLifecycle().value?.at
+        val lastPosition = model.position.collectAsStateWithLifecycle().value
         val state = update.uiState.collectAsStateWithLifecycle().value
         val texts = LocalTexts.current
         val card = remember(state, texts) { updateCard(state, BuildConfig.VERSION_NAME, texts) }

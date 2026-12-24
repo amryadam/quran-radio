@@ -14,9 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import app.quranradio.prayer.Position
 import app.quranradio.settings.AppLanguage
 import app.quranradio.testContext
 import app.quranradio.text.RadioTexts
+import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,11 +38,12 @@ class AboutTest {
     private val texts = RadioTexts.of(testContext(), AppLanguage.ENGLISH, ZoneId.of("Asia/Riyadh"))
     private val version = UpdateCard("Version 1.1", null, null, null, tap = null, strong = false, showHelp = false)
     private var card by mutableStateOf(version)
+    private var lastPosition by mutableStateOf<Position?>(null)
 
     private fun show() = compose.setContent {
         RadioTheme(texts, Palette(testContext())) {
             AboutScreen(
-                "1.1", card, lastPosition = null,
+                "1.1", card, lastPosition,
                 AboutActions(
                     tapUpdate = { done += it.name }, openInstallPage = { done += "page" },
                     readLog = { "first\nsecond" }, clearLog = { done += "clear" },
@@ -93,6 +96,16 @@ class AboutTest {
         button("GPL-3.0").performScrollTo().performClick()
         compose.onNodeWithText("text of GPL-3.0").performScrollTo().assertIsDisplayed()
         assertTrue(done.isEmpty())
+    }
+
+    @Test fun theSourcesNameTheServiceAndTheCity() {
+        lastPosition = Position(24.71, 46.68, Instant.parse("2026-12-24T10:00:00Z"), approximate = true, city = "Riyadh")
+        show()
+        button("Sources and licences").performScrollTo().performClick()
+        compose.onNodeWithText("geojs.io", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Riyadh", substring = true).performScrollTo().assertIsDisplayed()
+        lastPosition = null
+        compose.onNodeWithText("Last position", substring = true).assertDoesNotExist()
     }
 
     @Test fun everyLicenceIsInsideTheApp() {

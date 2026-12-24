@@ -26,6 +26,9 @@ import app.quranradio.picture.PictureApi
 import app.quranradio.picture.PictureSource
 import app.quranradio.picture.PictureStore
 import app.quranradio.prayer.CarPosition
+import app.quranradio.prayer.PlaceApi
+import app.quranradio.prayer.PlaceSearch
+import app.quranradio.prayer.PlaceSource
 import app.quranradio.radio.AndroidNetworkWatch
 import app.quranradio.radio.HandlerTimers
 import app.quranradio.radio.Media3StreamPlayer
@@ -87,6 +90,7 @@ class AppGraph(
     testPlayer: StreamPlayer? = null,
     testSchedule: ScheduleSource? = null,
     testPictures: PictureSource? = null,
+    testPlaces: PlaceSource? = null,
     testUpdates: UpdateSource? = null,
     updateRepository: String = BuildConfig.UPDATE_REPOSITORY,
 ) {
@@ -107,7 +111,15 @@ class AppGraph(
     val usage = StoredUsageMeter(savedValues(context, "usage"), scope, clocks.elapsedMs) {
         if (clockIsSet()) YearMonth.now(clocks.zone()) else null
     }
-    val position = CarPosition(context, savedValues(context, "position"), scope, handler, clocks.now)
+    private val places = PlaceSearch(
+        source = testPlaces ?: PlaceApi(usage::addBytes),
+        network = { AndroidNetworkWatch(connectivity, handler, onWifi = {}, it) },
+        scope = scope,
+        now = clocks.now,
+        zone = clocks.zone,
+        log = log,
+    )
+    val position = CarPosition(context, savedValues(context, "position"), scope, handler, places, clocks.now)
     val schedule: ScheduleRepository = StoredScheduleRepository(
         folder = File(files, "schedule"),
         source = testSchedule ?: ScheduleApi(usage::addBytes),

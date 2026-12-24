@@ -19,7 +19,7 @@ interface EventLog {
 }
 
 /**
- * Keeps the last 64 KB of events. Callers never pass an address, a token, a song title or the position.
+ * Keeps the last 64 KB of events. Callers never pass an address, a token, a song title, the position or a city.
  * One worker does everything in order, so the main thread never waits for the disk.
  */
 class FileEventLog(
