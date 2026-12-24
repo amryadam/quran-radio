@@ -1097,7 +1097,8 @@ enum class StreamSource(val url: String) {
 - While the player plays, use Media3's network wake mode.
   Release it at disconnect.
 - While the stream is held, the player is paused and goes on loading.
-  Every 10 s it moves to the live sound, which is already loaded, and after a failure it tries again.
+  Every 10 s, and once more at the return, it moves to the live sound, which is already loaded.
+  After a failure it tries again.
 
 ```kotlin
 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()

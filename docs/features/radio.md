@@ -205,7 +205,7 @@ The driver then hears the radio at once.
 
 - `held` in the state says so, and `player` is `IDLE` meanwhile: nothing can be heard.
 - The paused player has no active sound track, so Android and other apps do not take it for music.
-- Every 10 s it moves on to the live sound, which is already loaded.
+- Every 10 s, and once more when it may sound again, it moves on to the live sound, which is already loaded.
   After a failure it tries again at the same moment.
 - There is no time limit, and it uses as much data as playing: about 167 MB an hour, measured in the car.
 - Only the official stream is held.
