@@ -28,6 +28,7 @@ The zone data of a car can be too old to know Egypt's summer time.
 | The end of the last Thursday of October | UTC+2 |
 
 - A time that comes twice in October means the first one.
+  In the second of the two hours the programme that runs over midnight is therefore still on, and no programme comes back.
 - A time that is skipped in April moves one hour forward.
 - A list day runs from 01:00 to 00:59 on the next day, in Cairo.
   At 00:30 the list of the day before is still the current one.

@@ -54,20 +54,20 @@ class StoredScheduleRepository(
     override val status: StateFlow<ScheduleStatus> = statusFlow
 
     override fun at(now: Instant): NowAndNext {
-        val wall = CairoTime.wallTime(now)
+        val time = CairoTime.scheduleTime(now)
         val listDate = CairoTime.listDate(now)
         val list = days[listDate]?.items.orEmpty()
         val tomorrow = days[listDate.plusDays(1)]?.items.orEmpty()
         return NowAndNext(
             // The list is sorted, so the last match is the one that started later.
-            now = list.lastOrNull { it.startCairo <= wall && wall < it.endCairoExclusive },
-            next = (list + tomorrow).firstOrNull { it.startCairo > wall },
+            now = list.lastOrNull { it.startCairo <= time && time < it.endCairoExclusive },
+            next = (list + tomorrow).firstOrNull { it.startCairo > time },
         )
     }
 
     override fun between(from: Instant, to: Instant): List<Programme> {
-        val start = CairoTime.wallTime(from)
-        val end = CairoTime.wallTime(to)
+        val start = CairoTime.scheduleTime(from)
+        val end = CairoTime.scheduleTime(to)
         return listOf(CairoTime.listDate(from), CairoTime.listDate(to)).distinct()
             .flatMap { days[it]?.items.orEmpty() }
             .filter { it.startCairo < end && it.endCairoExclusive > start }
