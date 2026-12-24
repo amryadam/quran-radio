@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.quranradio.ui
+
+import android.Manifest
+import android.app.Activity
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_DENIED
+import android.net.ConnectivityManager
+import android.provider.Settings
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import app.quranradio.graph
+import app.quranradio.onMain
+import app.quranradio.picture.PictureStore
+import app.quranradio.picture.jpeg
+import app.quranradio.radio.RadioService
+import app.quranradio.schedule.CairoTime
+import app.quranradio.settings.AppLanguage
+import app.quranradio.testContext
+import java.io.File
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+
+/** The real app without a network. */
+@OptIn(ExperimentalTestApi::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], qualifiers = "w1200dp-h480dp-land-notnight")
+class MainActivityTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val context = testContext()
+
+    @Before fun goOffline() {
+        val connectivity = shadowOf(context.getSystemService(ConnectivityManager::class.java))
+        connectivity.setDefaultNetworkActive(false)
+        connectivity.setActiveNetworkInfo(null)
+        onMain { context.graph.load() }
+    }
+
+    @Test fun playStartsTheServiceAndTheLanguageChangesAtOnce() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertTrue(context.graph.screenOpen.value)
+            compose.onNodeWithText("Stopped").assertIsDisplayed()
+            compose.onNodeWithText("Play").performClick()
+            val started = shadowOf(context as android.app.Application).nextStartedService
+            assertEquals(RadioService::class.java.name, started.component!!.className)
+            context.graph.settings.update { it.copy(language = AppLanguage.ARABIC) }
+            compose.onNodeWithText("متوقف").assertIsDisplayed()
+            scenario.onActivity { it.finish() }
+        }
+        assertFalse(context.graph.screenOpen.value)
+    }
+
+    /** The list and the picture are both saved already, so nothing is asked of the internet. */
+    @Test fun thePictureIsOnTheMainScreenOnly() {
+        val address = "https://example.invalid/a.jpeg"
+        val date = CairoTime.listDate(Instant.now())
+        File(context.filesDir, "schedule").mkdirs()
+        File(context.filesDir, "schedule/$date.json").writeText(
+            """{"isSuccess":true,"data":[{"day":"$date","fromTime":"01:00 AM","toTime":"12:59 AM",
+                "title":"أ","imageURL":"$address"}]}"""
+        )
+        File(context.cacheDir, "pictures").mkdirs()
+        File(context.cacheDir, "pictures/${PictureStore.name(address)}").writeBytes(jpeg(1138, 640))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitUntilAtLeastOneExists(hasTestTag("picture"), 10_000)
+            compose.onNodeWithText("Today").performClick()
+            compose.onNodeWithTag("picture").assertDoesNotExist()
+            scenario.onActivity { it.finish() }
+        }
+    }
+
+    /** Taps the button and answers Android's question with no. Gives what the app opened then. */
+    private fun refuse(scenario: ActivityScenario<MainActivity>, mayAskAgain: Boolean, hasPage: Boolean = true): Intent? {
+        val application = shadowOf(context as Application)
+        compose.onNodeWithText("Show prayer times").performClick()
+        scenario.onActivity {
+            val question = shadowOf(it).lastRequestedPermission
+            val asked = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            asked.forEach { name -> shadowOf(context.packageManager).setShouldShowRequestPermissionRationale(name, mayAskAgain) }
+            application.checkActivities(!hasPage) // then a missing page throws, as in a car
+            while (application.nextStartedActivity != null) Unit
+            ReflectionHelpers.setField(Activity::class.java, it, "mHasCurrentPermissionsRequest", false) // as Android does
+            it.onRequestPermissionsResult(question.requestCode, asked, intArrayOf(PERMISSION_DENIED, PERMISSION_DENIED))
+        }
+        compose.waitForIdle()
+        return application.nextStartedActivity
+    }
+
+    @Test fun afterDontAskAgainTheButtonOpensThePageOfTheApp() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertNull("no", refuse(scenario, mayAskAgain = true))
+            assertNull("don't ask again", refuse(scenario, mayAskAgain = false))
+            val page = refuse(scenario, mayAskAgain = false)
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, page?.action)
+            assertEquals("package:${context.packageName}", page?.dataString)
+            assertNull(refuse(scenario, mayAskAgain = false, hasPage = false))
+            onMain { assertTrue("no page for the settings" in context.graph.log.read()) }
+            compose.onNodeWithText("Show prayer times").assertIsDisplayed()
+            scenario.onActivity { it.finish() }
+        }
+    }
+
+    @Test fun aboutLeadsBackToTheSettings() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Settings").performClick()
+            compose.onNodeWithText("About").performScrollTo().performClick()
+            compose.onNodeWithText("Sources and licences").assertIsDisplayed()
+            compose.onNodeWithText("Check now").assertDoesNotExist() // no repository is set
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.onNodeWithText("Start with the car").assertIsDisplayed()
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.onNodeWithText("Stopped").assertIsDisplayed()
+            scenario.onActivity { it.finish() }
+        }
+    }
+}

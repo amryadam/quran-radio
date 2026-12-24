@@ -1,0 +1,160 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="app_name">Quran Radio</string>
+    <string name="state_stopped">Stopped</string>
+    <string name="state_gave_way_carplay">Stopped for CarPlay music</string>
+    <string name="state_gave_way_other">Stopped for another app</string>
+    <string name="state_yielded">Waiting for CarPlay music to end</string>
+    <string name="state_pause_failed">Pause CarPlay music first</string>
+    <string name="state_paused">Paused for a moment</string>
+    <string name="state_waiting_internet">Waiting for internet</string>
+    <string name="state_waiting_quiet">Waiting for other sound to end</string>
+    <string name="state_pausing_carplay">Pausing CarPlay music</string>
+    <string name="state_paused_call">Paused for a call or assistant</string>
+    <string name="state_paused_directions">Paused for directions</string>
+    <string name="state_needs_tap">Paused. Tap Play to go on</string>
+    <string name="state_retrying">No sound from the station. Trying again</string>
+    <string name="state_connecting">Connecting</string>
+    <string name="state_live">Live</string>
+    <string name="short_gave_way_carplay">Stopped for CarPlay</string>
+    <string name="short_gave_way_other">Stopped for another app</string>
+    <string name="short_yielded">Waiting for CarPlay</string>
+    <string name="short_pause_failed">Pause CarPlay first</string>
+    <string name="short_waiting_quiet">Waiting for silence</string>
+    <string name="short_pausing_carplay">Pausing CarPlay</string>
+    <string name="short_paused_call">Paused for a call</string>
+    <string name="short_paused_directions">Paused for directions</string>
+    <string name="short_needs_tap">Tap Play to go on</string>
+    <string name="short_retrying">Trying again</string>
+    <string name="comes_back">The radio comes back by itself</string>
+    <string name="play">Play</string>
+    <string name="stop">Stop</string>
+    <string name="stay_stopped">Stay stopped</string>
+    <string name="official_stream">Official stream</string>
+    <string name="relay_stream">Relay stream</string>
+    <string name="scheduled_now">Scheduled now</string>
+    <string name="scheduled">Scheduled</string>
+    <string name="time_left">%1$s left</string>
+    <string name="next_programme">Next programme</string>
+    <string name="next">Next</string>
+    <string name="now">Now</string>
+    <string name="today">Today</string>
+    <string name="from_schedule">From the broadcaster\'s schedule</string>
+    <string name="schedule_loading">Loading the schedule</string>
+    <string name="schedule_not_available">Schedule not available</string>
+    <string name="schedule_not_published">The broadcaster has not published this day yet</string>
+    <string name="no_programme">No programme listed for this time</string>
+    <string name="adhan_cairo">Adhan at Cairo\'s time, not yours</string>
+    <string name="next_prayer">Next prayer</string>
+    <string name="time_until">in %1$s</string>
+    <string name="show_prayer_times">Show prayer times</string>
+    <string name="prayer_times">Prayer times</string>
+    <string name="open_for_prayer_times">Open the app to show prayer times</string>
+    <string name="finding_position">Finding the car\'s position</string>
+    <string name="position_not_available">Position not available</string>
+    <string name="fajr">Fajr</string>
+    <string name="sunrise">Sunrise</string>
+    <string name="dhuhr">Dhuhr</string>
+    <string name="asr">Asr</string>
+    <string name="maghrib">Maghrib</string>
+    <string name="isha">Isha</string>
+    <string name="about_data">about %1$s</string>
+    <string name="about_month">About %1$s this month</string>
+    <string name="settings">Settings</string>
+    <string name="start_with_car">Start with the car</string>
+    <string name="resume_after_carplay">Resume after CarPlay music</string>
+    <string name="steady_volume">Steady volume</string>
+    <string name="language">Language</string>
+    <string name="same_as_car">Same as the car</string>
+    <string name="appearance">Appearance</string>
+    <string name="looks_as_car">Same as the car</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="prayer_method">Prayer time method</string>
+    <string name="automatic">Automatic</string>
+    <string name="umm_al_qura">Umm al-Qura</string>
+    <string name="egyptian">Egyptian</string>
+    <string name="muslim_world_league">Muslim World League</string>
+    <string name="notification_access">Notification access</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="open_car_settings">Open the car\'s settings</string>
+    <string name="access_why">Lets the radio see whether CarPlay is playing. It reads no notifications</string>
+    <string name="access_without">Without it, the radio stops when CarPlay takes the sound, and one tap brings it back</string>
+    <string name="event_log">Event log</string>
+    <string name="show">Show</string>
+    <string name="clear">Clear</string>
+    <string name="about">About</string>
+    <string name="about_value">Version, event log</string>
+    <string name="hijri_note">The Hijri date is calculated and can differ by a day</string>
+    <string name="widget_wide_name">On air</string>
+    <string name="back">Back</string>
+    <string name="version">Version %1$s</string>
+    <string name="access_command">If the car has no such page, run this over ADB</string>
+    <string name="sources">Sound and schedule: the Quran radio in Cairo, misrquran.gov.eg</string>
+    <string name="unofficial">Unofficial app, not connected to the broadcaster</string>
+    <string name="free_software">Free software under the GNU General Public License, version 3. It comes with no warranty</string>
+    <string name="source_code">Source code: %1$s</string>
+    <string name="licences">Also inside: AndroidX, Media3, Kotlin, coroutines, kotlinx-datetime, kotlinx-serialization, atomicfu, JetBrains annotations, Okio, Guava and JSpecify (Apache 2.0), adhan2 (MIT), Protocol Buffers (BSD), IBM Plex Sans Arabic (OFL 1.1)</string>
+    <string name="update_available">Update available</string>
+    <string name="up_to_date">Up to date</string>
+    <string name="never_checked">Not checked for updates yet</string>
+    <string name="checking">Checking for updates</string>
+    <string name="check_failed">Could not check for updates</string>
+    <string name="check_internet">Check the internet connection</string>
+    <string name="check_now">Check now</string>
+    <string name="update_to">Update %1$s available</string>
+    <string name="from_github">%1$s from GitHub</string>
+    <string name="download">Download</string>
+    <string name="downloading">Downloading %1$s</string>
+    <string name="progress">%1$s of %2$s</string>
+    <string name="cancel">Cancel</string>
+    <string name="download_broke">The download did not finish</string>
+    <string name="file_refused">Update %1$s was refused</string>
+    <string name="file_deleted">The file was not right and was deleted</string>
+    <string name="no_space">Not enough space in the car</string>
+    <string name="update_ready">Version %1$s is ready</string>
+    <string name="install_when_parked">Install when parked</string>
+    <string name="install">Install</string>
+    <string name="installing">Installing %1$s</string>
+    <string name="confirm_on_screen">Confirm on the car\'s screen</string>
+    <string name="not_installed">Version %1$s was not installed</string>
+    <string name="car_blocks_installing">The car does not let this app install</string>
+    <string name="car_refused">The car refused the file</string>
+    <string name="allow_installing">Allow this app to install in the car\'s settings, then tap Install again</string>
+    <string name="sources_and_licences">Sources and licences</string>
+    <string name="last_position">Last position: %1$s</string>
+    <string name="hours_minutes">%1$s %2$s</string>
+    <string name="megabytes">%1$s MB</string>
+    <string name="gigabytes">%1$s GB</string>
+    <plurals name="minutes">
+        <item quantity="one">%1$s min</item>
+        <item quantity="other">%1$s min</item>
+    </plurals>
+    <plurals name="minutes_after">
+        <item quantity="one">%1$s min</item>
+        <item quantity="other">%1$s min</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="one">%1$s h</item>
+        <item quantity="other">%1$s h</item>
+    </plurals>
+    <plurals name="hours_after">
+        <item quantity="one">%1$s h</item>
+        <item quantity="other">%1$s h</item>
+    </plurals>
+    <string-array name="hijri_months">
+        <item>Muharram</item>
+        <item>Safar</item>
+        <item>Rabi al-Awwal</item>
+        <item>Rabi al-Thani</item>
+        <item>Jumada al-Ula</item>
+        <item>Jumada al-Akhirah</item>
+        <item>Rajab</item>
+        <item>Shaban</item>
+        <item>Ramadan</item>
+        <item>Shawwal</item>
+        <item>Dhu al-Qadah</item>
+        <item>Dhu al-Hijjah</item>
+    </string-array>
+</resources>

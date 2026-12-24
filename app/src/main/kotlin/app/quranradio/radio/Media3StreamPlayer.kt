@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package app.quranradio.radio
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import app.quranradio.audio.SteadyVolumeProcessor
+
+/** Plays one address with Media3. The player exists only while it is connected. */
+@OptIn(UnstableApi::class)
+class Media3StreamPlayer(
+    private val context: Context,
+    private val steadyVolume: () -> Boolean,
+    private val addBytes: (Long) -> Unit,
+    private val emit: (RadioEvent) -> Unit,
+) : StreamPlayer {
+    private var player: ExoPlayer? = null
+
+    private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) emit(RadioEvent.PlayerReady)
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_BUFFERING) emit(RadioEvent.PlayerBuffering)
+            if (state == Player.STATE_ENDED) emit(RadioEvent.PlayerFailed("the stream ended"))
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                jumpToLive()
+            } else {
+                emit(RadioEvent.PlayerFailed(error.errorCodeName)) // the name only: a message can hold an address
+            }
+        }
+    }
+
+    override fun connect(source: StreamSource) {
+        val player = player ?: build().also { this.player = it }
+        player.volume = 1f
+        player.setMediaItem(mediaItem(source))
+        player.prepare()
+        player.play()
+    }
+
+    override fun setMuted(muted: Boolean) {
+        player?.volume = if (muted) 0f else 1f
+    }
+
+    override fun disconnect() {
+        player?.removeListener(listener)
+        player?.release()
+        player = null
+    }
+
+    private fun jumpToLive() {
+        player?.seekToDefaultPosition()
+        player?.prepare()
+    }
+
+    internal fun mediaItem(source: StreamSource): MediaItem = MediaItem.Builder()
+        .setUri(source.url)
+        .setMimeType(if (source == StreamSource.OFFICIAL) MimeTypes.APPLICATION_M3U8 else null)
+        .build()
+
+    internal fun build(): ExoPlayer {
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(false) // the processor works on 16-bit sound
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(SteadyVolumeProcessor(steadyVolume)))
+                .build()
+        }
+        return ExoPlayer.Builder(context, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpSource()))
+            .setLoadControl(loadControl())
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+            .apply {
+                // The state machine handles audio focus, so Media3 must not.
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                        .build(),
+                    false,
+                )
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                    .build()
+                addListener(listener)
+            }
+    }
+
+    /** Media3 keeps 50 s by default. Live sound needs less, and every second of it costs memory and data. */
+    private fun loadControl() = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            MIN_BUFFER_MS, MAX_BUFFER_MS,
+            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+        )
+        .build()
+
+    private fun httpSource() = DefaultHttpDataSource.Factory()
+        .setUserAgent(USER_AGENT)
+        .setAllowCrossProtocolRedirects(true) // the relay goes from HTTPS to HTTP
+        .setTransferListener(ByteCounter(addBytes))
+
+    companion object {
+        const val USER_AGENT = "QuranRadio/1.0"
+        const val MIN_BUFFER_MS = 15_000
+        const val MAX_BUFFER_MS = 30_000
+    }
+}
+
+/** Counts what arrives from the network. Called on Media3's loading threads. */
+@OptIn(UnstableApi::class)
+internal class ByteCounter(private val addBytes: (Long) -> Unit) : TransferListener {
+    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+        if (isNetwork) addBytes(bytesTransferred.toLong())
+    }
+
+    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+}

@@ -1,0 +1,160 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="3dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_prayer"
+            style="@style/WidgetTitle"
+            android:layout_width="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/widget_hijri"
+            style="@style/WidgetSecondLine"
+            android:layout_width="wrap_content"
+            android:layout_marginStart="12dp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_note"
+        style="@style/WidgetSecondLine"
+        android:layout_marginTop="2dp"
+        android:maxLines="2" />
+
+    <Chronometer
+        android:id="@+id/widget_countdown"
+        style="@style/WidgetLine"
+        android:textColor="?attr/widgetTime" />
+
+    <TextView
+        android:id="@+id/widget_hijri_below"
+        style="@style/WidgetSecondLine"
+        android:textSize="20sp" />
+
+    <LinearLayout
+        android:id="@+id/widget_five"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_chip_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_name_1"
+                style="@style/WidgetSecondLine"
+                android:layout_width="wrap_content"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/widget_time_1"
+                style="@style/WidgetLine"
+                android:layout_width="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_chip_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_name_2"
+                style="@style/WidgetSecondLine"
+                android:layout_width="wrap_content"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/widget_time_2"
+                style="@style/WidgetLine"
+                android:layout_width="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_chip_3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_name_3"
+                style="@style/WidgetSecondLine"
+                android:layout_width="wrap_content"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/widget_time_3"
+                style="@style/WidgetLine"
+                android:layout_width="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_chip_4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_name_4"
+                style="@style/WidgetSecondLine"
+                android:layout_width="wrap_content"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/widget_time_4"
+                style="@style/WidgetLine"
+                android:layout_width="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_chip_5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_name_5"
+                style="@style/WidgetSecondLine"
+                android:layout_width="wrap_content"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/widget_time_5"
+                style="@style/WidgetLine"
+                android:layout_width="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

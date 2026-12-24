@@ -1,19 +1,46 @@
-# quran-radio
+# Quran Radio
 
-Unofficial Android car app that plays the live Quran radio from Cairo and gives way to calls, directions and CarPlay music
+A small Android app for a car: it plays the live Quran radio from Cairo, and stays out of the way of calls, prompts and CarPlay music.
 
-This app is unofficial and not connected to the broadcaster.
+**This app is unofficial.**
+It is not made by the broadcaster, not connected to it and not approved by it.
+The broadcast, the schedule and the programme pictures belong to the broadcaster.
+None of them is in this repository.
 
-## First-time clone setup
+## What it does
 
-Local git config is not cloned automatically.
-Run `install-hooks` once after cloning to activate the repository's hooks and merge defaults:
+- Plays the live stream, starts with the car, and comes back by itself after CarPlay music.
+- Shows the programme from the broadcaster's own schedule, the next prayer, and both dates.
+- Has three widgets for the home screen: Play, On air, and Prayer times.
+- Follows the car between day and night, in English and Arabic.
 
-```bash
-bash scripts/install-hooks
+It has no accounts, no advertisements and no analytics, and uses no Google services.
+
+## Download
+
+The app is `quran-radio.apk` in the [latest release](https://github.com/amryadam/quran-radio/releases/latest), for Android 9 and newer.
+It looks for newer versions by itself, and installs one only when you ask for it.
+
+## Build
+
+You need JDK 21 and the Android SDK with the platform 37.1 and the build tools 37.0.0.
+
+```shell
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-## Documentation
+No test uses the internet.
+The design is in [docs/architecture.md](docs/architecture.md).
 
-- [CLAUDE.md](CLAUDE.md) — concise project rules, posture, folder map, and definition of done for AI agents.
-- [docs/README.md](docs/README.md) — index of all living reference documentation and development docs.
+## Work on it
+
+Run `bash scripts/install-hooks` once after cloning.
+The rules of the project are in [CLAUDE.md](CLAUDE.md), and all documents in [docs/README.md](docs/README.md).
+
+## Licence
+
+Copyright (C) 2026 the authors of Quran Radio.
+
+This program is free software under the GNU General Public License, version 3 only.
+It comes with no warranty.
+See [LICENSE](LICENSE), and [NOTICE](NOTICE) for the libraries and the font.
