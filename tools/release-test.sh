@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
     address=$1
     shift
 done
-[ "$address" = https://github.com/example/downloads/releases/latest/download/update.json ] || exit 3
+[ "$address" = https://github.com/example/code/releases/latest/download/update.json ] || exit 3
 cat "$ANSWERS/published" > "$file"
 cat "$ANSWERS/status"
 END
@@ -94,7 +94,7 @@ new() {
     cp "$work/gradlew" .
     echo $key > tools/signer.sha256
     echo 'build/' > .gitignore
-    printf 'updateRepository=example/downloads\nsourceAddress=https://github.com/example/code\n' > gradle.properties
+    echo 'githubRepository=example/code' > gradle.properties
     printf 'android {\n    buildToolsVersion = "37.0.0"\n    versionCode = 2\n    versionName = "1.1.0"\n}\n' > app/build.gradle.kts
     echo 'Better sound.' > release-notes/1.1.0.en.txt
     echo 'صوت أفضل.' > release-notes/1.1.0.ar.txt
@@ -131,19 +131,16 @@ new; refuses 'no step' 'say "build" or "pack"' tools/release.sh
 refuses 'an unknown word' 'unknown: --first' tools/release.sh build --first
 new; change app/build.gradle.kts 1.1.0 1.1; build 'a version of two numbers' 'versionName must be three numbers'
 new; change app/build.gradle.kts 1.1.0 1.1.0-rc1; build 'a version with letters' 'versionName must be three numbers'
-new; change gradle.properties 'sourceAddress=.*' 'sourceAddress='; build 'no source address' 'sourceAddress is empty'
-new; change gradle.properties 'updateRepository=.*' 'updateRepository='; build 'no download repository' 'updateRepository is empty'
-new; change gradle.properties 'sourceAddress=.*' 'sourceAddress=https://example.com/code'
-build 'a source address that is not on GitHub' 'sourceAddress must be https'
-new; change gradle.properties 'example/code' 'example/code.git'; build 'a source address with .git' 'sourceAddress must not end'
-new; change gradle.properties 'updateRepository=.*' 'updateRepository=Example/Code'
-build 'one repository for both' 'the code and the app need two repositories'
+new; change gradle.properties 'example/code' ''; build 'no repository' 'githubRepository is empty'
+new; change gradle.properties 'example/code' 'https://github.com/example/code'
+build 'an address in place of the repository' 'githubRepository must be OWNER/REPOSITORY'
+new; change gradle.properties 'example/code' 'example/code.git'; build 'a repository with .git' 'githubRepository must not end'
 new; git rm -q release-notes/1.1.0.ar.txt; commit 'Remove the notes'; push; build 'no Arabic notes' 'release-notes/1.1.0.ar.txt is missing'
 new; echo x > new.txt; build 'something not committed' 'there are changes that are not committed'
 new; commit 'Not pushed'; build 'a commit that is not on main' 'this commit is not the tip of main at origin'
 new; commit 'Newer'; push; git checkout -q HEAD^; build 'an older commit of main' 'this commit is not the tip of main at origin'
 new; change gradle.properties 'example/code' 'example/other'
-build 'an origin that is not the source address' 'this commit is not the tip of main at https://github.com/example/other'
+build 'an origin that is not the repository' 'this commit is not the tip of main at https://github.com/example/other'
 new; rm -rf "$work/code.git"; build 'a remote that does not answer' 'origin could not be read'
 new; commit 'Newer'; push; tag v1.1.0 HEAD^; build 'a tag on another commit' 'v1.1.0 is already public on another commit'
 new; change app/build.gradle.kts 37.0.0 38.0.0; build 'no build tools' 'ANDROID_HOME has no build tools'
@@ -214,7 +211,7 @@ ok 'the good first release'
 
 new; publish 'nothing packed' 'build/release does not hold exactly the files' v1.1.0
 packed; echo x > build/release/more.txt; publish 'one file too many' 'build/release does not hold exactly the files' v1.1.0
-packed; change gradle.properties 'updateRepository=.*' 'updateRepository='; publish 'no download repository' 'updateRepository is empty' v1.1.0
+packed; change gradle.properties 'example/code' ''; publish 'no repository' 'githubRepository is empty' v1.1.0
 packed; echo x >> build/release/quran-radio.apk; publish 'another APK' 'update.json belongs to another APK' v1.1.0
 packed; printf 'see /%s/x\n' home >> build/release/notes.md; publish 'something private in the notes' 'the notes hold something private' v1.1.0
 packed; publish 'another answer' 'nothing was published' yes
@@ -227,9 +224,9 @@ unpublished 'publish, a failed upload'
 
 packed
 echo v1.1.0 | tools/publish.sh > /dev/null
-[ "$(grep '^gh' "$LOG")" = "gh release create v1.1.0 --repo example/downloads --draft --title v1.1.0 --notes-file build/release/notes.md \
+[ "$(grep '^gh' "$LOG")" = "gh release create v1.1.0 --repo example/code --verify-tag --draft --title v1.1.0 --notes-file build/release/notes.md \
 build/release/quran-radio.apk build/release/update.json
-gh release view v1.1.0 --repo example/downloads --json assets --jq .assets[].name
-gh release edit v1.1.0 --repo example/downloads --draft=false --latest" ] || fail 'the good publication' "$(cat "$LOG")"
+gh release view v1.1.0 --repo example/code --json assets --jq .assets[].name
+gh release edit v1.1.0 --repo example/code --draft=false --latest" ] || fail 'the good publication' "$(cat "$LOG")"
 ok 'the good publication, first as a draft'
 echo "All $passed cases passed."

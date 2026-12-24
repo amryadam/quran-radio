@@ -2,17 +2,19 @@
 
 How a version of the app is made, how it reaches the car, and what must never be lost.
 
-## Two public repositories
+## One public repository
 
-| Repository | What is in it |
+| Part of this repository | What is in it |
 | --- | --- |
-| Code | This repository, with a `v*` tag for each released version |
-| Downloads | A README and the licence. Each release holds exactly `quran-radio.apk` and `update.json` |
+| Code | Everything, with a `v*` tag for each released version |
+| Releases | One release for each tag, with exactly two files: `quran-radio.apk` and `update.json` |
 
-The app asks only the second one for updates.
-`gradle.properties` names both, in `sourceAddress` and `updateRepository`.
-While one of them is empty, no release can be made.
-The README of the download repository is `tools/release-repository/README.md`.
+`gradle.properties` names it in `githubRepository`.
+The app looks there for updates and shows the address on the About page.
+While it is empty, no release can be made.
+
+Every car reads the release that GitHub calls the latest one.
+So never make a release here that is not a version of the app: without `update.json` in it, no car finds an update.
 
 ## The signing key
 
@@ -123,11 +125,11 @@ Then it uploads both files as a draft, checks the draft and makes it public.
 If it stops after the upload began, delete the draft on GitHub before you try again.
 Go back to `dev` afterwards with `git switch dev`.
 
-Switch on [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) in the download repository, so that a published file can never be exchanged.
+Switch on [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) in the settings of the repository, so that a published file can never be exchanged.
 
 ## How an update reaches the car
 
-1. The app loads `update.json` of the latest release from the download repository.
+1. The app loads `update.json` of the latest release.
    It does this by itself only on a Wi-Fi.
 2. If its `versionCode` is higher than the installed one, the settings say "Update available".
 3. The driver taps "Download".
@@ -158,4 +160,5 @@ GitHub has no part in a release except to hold its files.
 - GitHub does not check that a tag belongs to a tested build, or that an APK belongs to its tag.
   Only `tools/release.sh` does.
 - GitHub does not stop a person with write access from making a wrong tag or from uploading another file.
-- The "Source code" archives that GitHub adds to a release of the download repository do not hold the source of the app.
+- The "Source code" archives that GitHub adds to a release are the files of its tag.
+  They are the source of the app only because `tools/release.sh pack` checked the tag.

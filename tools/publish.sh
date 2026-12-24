@@ -5,8 +5,8 @@ set -eu
 cd "$(dirname "$0")/.."
 stop() { echo "STOP: $1" >&2; exit 1; }
 out=build/release
-repository=$(sed -n 's/^updateRepository=//p' gradle.properties)
-[ -n "$repository" ] || stop 'updateRepository is empty in gradle.properties'
+repository=$(sed -n 's/^githubRepository=//p' gradle.properties)
+[ -n "$repository" ] || stop 'githubRepository is empty in gradle.properties'
 # shellcheck disable=SC2012
 [ "$(ls -A "$out" 2>/dev/null | sort | tr '\n' ' ')" = 'notes.md quran-radio.apk update.json ' ] ||
     stop "$out does not hold exactly the files of one release"
@@ -23,7 +23,7 @@ read -r answer
 [ "$answer" = "$tag" ] || stop 'nothing was published'
 
 # A draft first: with immutable releases nothing can be added or corrected later.
-gh release create "$tag" --repo "$repository" --draft --title "$tag" --notes-file "$out/notes.md" \
+gh release create "$tag" --repo "$repository" --verify-tag --draft --title "$tag" --notes-file "$out/notes.md" \
     "$out/quran-radio.apk" "$out/update.json"
 uploaded=$(gh release view "$tag" --repo "$repository" --json assets --jq '.assets[].name' | sort | tr '\n' ' ')
 [ "$uploaded" = 'quran-radio.apk update.json ' ] || stop "the draft holds other files: $uploaded"

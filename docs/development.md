@@ -204,7 +204,7 @@ It is a visible audit record, not access control.
 - **Private things:** GitHub does not run `tools/check-public.sh`, and everything that is pushed is public at once.
 - **Skipped hooks:** GitHub cannot see that a person pushed without the local hooks.
 - **Rules that are not switched on:** without the rulesets, GitHub refuses no direct push, force-push or moved tag.
-  They are available for public repositories, but somebody must create them after the repository exists.
+  They are available for a public repository, but somebody must create them after it exists.
 - **New tags:** the rulesets keep a `v*` tag from moving, but not a person with write access from making a wrong one.
 - **A removed alarm:** GitHub runs the workflow file of the pushed commit itself.
   A direct push to `main` that deletes `.github/workflows/after-the-fact.yml` raises no alarm at that moment.

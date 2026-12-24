@@ -253,7 +253,7 @@ See [features/settings-and-storage.md](features/settings-and-storage.md).
 | `app/src/test/screens/` | Reference pictures of the pages |
 | `app/build.gradle.kts` | Build, size limit of the APK, guard against the internet in tests |
 | `gradle/libs.versions.toml` | Every version of every library |
-| `gradle.properties` | The two public addresses: `updateRepository` and `sourceAddress` |
+| `gradle.properties` | The public repository, `githubRepository`: source code and updates |
 | `release-notes/` | What is new in each version, in both languages |
 | `tools/` | Check for private things, and the release tools |
 | `scripts/`, `.githooks/`, `.github/` | Guardrails of the repository |

@@ -33,7 +33,7 @@ Documentation in this repository has two tiers:
 | `app/src/main/res/`, `app/src/main/assets/` | Texts in both languages, colours, widget layouts, fonts, licence texts |
 | `app/src/test/` | Tests, and the reference pictures of the pages in `screens/` |
 | `gradle/libs.versions.toml` | Versions of all libraries |
-| `gradle.properties` | The addresses of the two public repositories |
+| `gradle.properties` | The public repository, for the source code and the updates |
 | `tools/`, `release-notes/` | Check for private things, release tools, what is new in each version |
 | `docs/` | Tier 1 living reference docs (`architecture`, `standards`, `testing`, `development`, `release`, `issues`) |
 | `docs/features/` | One doc per feature or module, each opening with `## Invariants` |

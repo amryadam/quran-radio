@@ -9,8 +9,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 stop() { echo "STOP: $1" >&2; exit 1; }
-property() { sed -n "s/^$1=//p" gradle.properties; }
-lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # remote_commit REMOTE REF...: the commit of the last REF that the remote has, or nothing
 remote_commit() {
     git ls-remote "$@" > "$work/refs" || stop "$1 could not be read"
@@ -25,20 +23,18 @@ case "$first" in '' | --first-release) ;; *) stop "unknown: $first" ;; esac
 version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
 code=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)
 tag="v$version"
-source=$(property sourceAddress)
-repository=$(property updateRepository)
+repository=$(sed -n 's/^githubRepository=//p' gradle.properties)
+source=https://github.com/$repository
 built=build/built
 out=build/release
 
 # The app takes only digits and dots. The checks of the branches see only tags with exactly three numbers.
 printf '%s\n' "$version" | grep -Eq '^[0-9]{1,4}(\.[0-9]{1,4}){2}$' ||
     stop "versionName must be three numbers with dots, like 1.0.0, and not \"$version\""
-[ -n "$source" ] || stop 'sourceAddress is empty in gradle.properties'
-[ -n "$repository" ] || stop 'updateRepository is empty in gradle.properties'
-printf '%s\n' "$source" | grep -Eq '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' ||
-    stop 'sourceAddress must be https://github.com/OWNER/REPOSITORY'
-case "$source" in *.git) stop 'sourceAddress must not end with .git' ;; esac
-[ "$(lower "$source")" != "$(lower "https://github.com/$repository")" ] || stop 'the code and the app need two repositories'
+[ -n "$repository" ] || stop 'githubRepository is empty in gradle.properties'
+printf '%s\n' "$repository" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' ||
+    stop 'githubRepository must be OWNER/REPOSITORY'
+case "$repository" in *.git) stop 'githubRepository must not end with .git' ;; esac
 for language in en ar; do
     [ -s "release-notes/$version.$language.txt" ] || stop "release-notes/$version.$language.txt is missing"
 done
@@ -49,7 +45,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 if [ "$step" = build ]; then
-    # Only main is released. The tag goes to origin, and pack looks for it at sourceAddress, so both must agree.
+    # Only main is released. The tag goes to origin, and pack looks for it in githubRepository, so both must agree.
     for remote in origin "$source"; do
         tip=$(remote_commit "$remote" refs/heads/main)
         [ "$tip" = "$commit" ] || stop "this commit is not the tip of main at $remote"

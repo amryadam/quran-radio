@@ -63,7 +63,7 @@ On 24 December, while this spec was being written:
 | Resources | The app is light and fast, and uses nothing it does not need |
 | Interface | Kotlin's own interface framework, Jetpack Compose |
 | Updates | Built in, over GitHub. The app checks each time the car gets Wi-Fi, and there is a button for a check by hand |
-| Repositories | The code is public from the start. A second public repository holds only the installable files |
+| Repositories | The code is public from the start. The installable files are the releases of the same repository |
 | Licence | GPL-3.0 |
 
 The user also asked whether it would be better inside DiPlay.
@@ -94,7 +94,6 @@ Everything else in this spec is our assumption.
 
 | Point | Until when |
 |---|---|
-| The names of the two public repositories | The first release. The app is complete without them, and updates stay off |
 | The broadcaster's permission for the stream, the schedule and the pictures | Before many people use the app |
 | The public name, which is close to the names of other stations' apps | The first release |
 | Whether the public history starts with one clean commit, as we recommend | The first push |
@@ -1860,7 +1859,7 @@ While no repository is set in the build, all of this is off, and the app is comp
 
 ### Where an update comes from
 
-A public repository of its own holds nothing but releases.
+The public repository holds the source code, and its releases hold the app.
 Each release has exactly two files:
 
 ```http
@@ -1995,7 +1994,7 @@ Everything that can fail comes before the tag, because a public tag cannot be ta
 - The notes of a release link to that tag.
 - We recommend GitHub's [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases), so that a published file can never be exchanged.
 - GitHub adds "Source code" archives to every release by itself.
-  In the download repository they hold only its README and licence.
+  They hold the source code of exactly that version, because the tag is on the commit of the build.
 - The signing key never goes to GitHub.
   Without it no update can ever be installed over the app, so it needs a backup.
 
@@ -2175,15 +2174,16 @@ Everything that comes with the app may be combined with GPL-3.0 in our reading, 
 
 The licences were read from the published description of each library in the release build.
 
-### Two public repositories
+### One public repository
 
-| Repository | What is in it |
+| Part | What is in it |
 |---|---|
 | Code | Everything, from the first day |
-| Downloads | A README and the licence. Its releases hold only `quran-radio.apk` and `update.json` |
+| Releases | One for each version, with only `quran-radio.apk` and `update.json` |
 
-Their names are not decided.
-Another session prepares a tool that creates them.
+It is `amryadam/quran-radio`.
+A second repository for the app alone was planned while the code was going to be private.
+It fell away on 24 December 2026, because the code is public and one place is simpler.
 
 ### What never goes into a public repository
 
@@ -2232,9 +2232,8 @@ roborazzi: 1.83.0
 ```
 
 ```properties
-# gradle.properties: both are empty until the public repositories exist
-updateRepository=
-sourceAddress=
+# gradle.properties: the place of the source code and of the updates
+githubRepository=amryadam/quran-radio
 ```
 
 - This set was built and tested together on 24 December 2026.

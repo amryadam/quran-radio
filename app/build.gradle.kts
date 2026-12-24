@@ -24,8 +24,9 @@ val signing = Properties().apply {
     if (signingFile.exists()) signingFile.inputStream().use { load(it) }
 }
 
-val updateRepository = providers.gradleProperty("updateRepository").getOrElse("")
-require(updateRepository.isEmpty() || updateRepository.matches(Regex("[\\w.-]+/[\\w.-]+"))) { "updateRepository is OWNER/REPOSITORY" }
+val githubRepository = providers.gradleProperty("githubRepository").getOrElse("")
+require(githubRepository.isEmpty() || githubRepository.matches(Regex("[\\w.-]+/[\\w.-]+"))) { "githubRepository is OWNER/REPOSITORY" }
+val sourceAddress = if (githubRepository.isEmpty()) "" else "https://github.com/$githubRepository"
 
 android {
     namespace = "app.quranradio"
@@ -43,7 +44,7 @@ android {
         // A car clock earlier than this day is not set yet.
         buildConfigField("long", "BUILD_EPOCH_DAY", "${LocalDate.now().toEpochDay()}L")
         buildConfigField("String", "UPDATE_REPOSITORY", "\"\"") // a debug build has another key, so nothing could update it
-        buildConfigField("String", "SOURCE_ADDRESS", "\"${providers.gradleProperty("sourceAddress").getOrElse("")}\"")
+        buildConfigField("String", "SOURCE_ADDRESS", "\"$sourceAddress\"")
     }
 
     signingConfigs {
@@ -63,7 +64,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release")
-            buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
+            buildConfigField("String", "UPDATE_REPOSITORY", "\"$githubRepository\"")
         }
     }
 

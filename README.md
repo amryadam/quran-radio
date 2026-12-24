@@ -16,6 +16,11 @@ None of them is in this repository.
 
 It has no accounts, no advertisements and no analytics, and uses no Google services.
 
+## Download
+
+The app is `quran-radio.apk` in the [latest release](https://github.com/amryadam/quran-radio/releases/latest), for Android 9 and newer.
+It looks for newer versions by itself, and installs one only when you ask for it.
+
 ## Build
 
 You need JDK 21 and the Android SDK with the platform 37.1 and the build tools 37.0.0.

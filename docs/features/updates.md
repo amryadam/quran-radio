@@ -23,8 +23,8 @@ How a release is made is in [release.md](../release.md).
 
 ## Two files
 
-A second public repository holds only releases.
-Each release has `update.json` and `quran-radio.apk`.
+The releases of the public repository hold the app.
+Each one has `update.json` and `quran-radio.apk`.
 
 ```http
 GET /OWNER/REPOSITORY/releases/latest/download/update.json

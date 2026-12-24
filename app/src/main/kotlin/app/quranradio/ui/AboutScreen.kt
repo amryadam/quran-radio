@@ -46,7 +46,7 @@ data class AboutActions(
     val openInstallPage: () -> Unit,
     val readLog: suspend () -> String,
     val clearLog: () -> Unit,
-    val sourceAddress: String,         // empty until the public repository exists
+    val sourceAddress: String,         // empty while no repository is set
     val readLicence: suspend (Licence) -> String,
     val back: () -> Unit,
 )

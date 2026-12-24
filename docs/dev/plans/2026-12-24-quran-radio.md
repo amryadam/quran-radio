@@ -354,8 +354,7 @@ The tests are in `app/src/test/kotlin/app/quranradio`, in the same folders.
 | `app/src/test/screens` | The saved pictures of the screens |
 | `tools/check-public.sh`, `tools/check-public-test.sh` | Looks for private things in the whole history before a push, and tries that on throwaway repositories |
 | `tools/signer.sha256` | The fingerprint of the release key |
-| `tools/release.sh`, `tools/update_json.py`, `tools/publish.sh` | Build, pack and publish a release |
-| `tools/release-repository/README.md` | The page of the download repository |
+| `tools/release.sh`, `tools/update_json.py`, `tools/publish.sh`, `tools/release-test.sh` | Build, pack and publish a release, and try that on throwaway repositories |
 | `release-notes` | What is new, in both languages |
 
 ## What was checked while writing
@@ -380,7 +379,7 @@ The plan was replayed task by task from an empty folder: each test step failed f
 | Licence and font downloads | All checksums fit. The server of gnu.org often did not answer, so Task 1 names a second source with the same bytes |
 
 Not checked, because it needs the car: real sound, focus between two real apps, DiPlay's session, boot broadcasts, the home screen app, GPS, the relay's sound, memory and processor use, whether the car lets an app install another one, and what the car does after it is switched off.
-Not checked, because it needs the public repositories: a real check, download and installation from GitHub.
+Not checked, because it needs the public repository: a real check, download and installation from GitHub.
 The commands of Tasks 17, 37 and 40 were not run.
 In Task 16 only the build and the signature check were tried.
 
@@ -395,8 +394,8 @@ AGP 9 brings its own Kotlin support, so the plugin `org.jetbrains.kotlin.android
 The Compose compiler plugin at 2.5.0 raises that built-in Kotlin to 2.5.0.
 
 The repository will be public, so everything that keeps private things out of it is here from the first commit.
-Two values stay empty until the public repositories exist: `updateRepository` and `sourceAddress` in `gradle.properties`.
-The app is complete without them.
+One value stays empty until the public repository exists: `githubRepository` in `gradle.properties`.
+The app is complete without it.
 
 No test may use the internet, and the build watches over it.
 Every connection of a test that leaves this computer ends at a small proxy inside the build.
@@ -548,11 +547,9 @@ org.gradle.configuration-cache=true
 android.useAndroidX=true
 kotlin.code.style=official
 
-# OWNER/REPOSITORY on GitHub, where the app looks for updates. While it is empty, updates are off.
-updateRepository=
-
-# The address of the public source code, shown on the About page. A release cannot be made while it is empty.
-sourceAddress=
+# OWNER/REPOSITORY on GitHub. It holds the source code, and its releases hold the app. The app looks for updates
+# there and shows the address on the About page. While it is empty, updates are off and no release can be made.
+githubRepository=
 ```
 
 Create `gradle/libs.versions.toml`:
@@ -899,8 +896,9 @@ val signing = Properties().apply {
     if (signingFile.exists()) signingFile.inputStream().use { load(it) }
 }
 
-val updateRepository = providers.gradleProperty("updateRepository").getOrElse("")
-require(updateRepository.isEmpty() || updateRepository.matches(Regex("[\\w.-]+/[\\w.-]+"))) { "updateRepository is OWNER/REPOSITORY" }
+val githubRepository = providers.gradleProperty("githubRepository").getOrElse("")
+require(githubRepository.isEmpty() || githubRepository.matches(Regex("[\\w.-]+/[\\w.-]+"))) { "githubRepository is OWNER/REPOSITORY" }
+val sourceAddress = if (githubRepository.isEmpty()) "" else "https://github.com/$githubRepository"
 
 android {
     namespace = "app.quranradio"
@@ -914,11 +912,11 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
         // A car clock earlier than this day is not set yet.
         buildConfigField("long", "BUILD_EPOCH_DAY", "${LocalDate.now().toEpochDay()}L")
         buildConfigField("String", "UPDATE_REPOSITORY", "\"\"") // a debug build has another key, so nothing could update it
-        buildConfigField("String", "SOURCE_ADDRESS", "\"${providers.gradleProperty("sourceAddress").getOrElse("")}\"")
+        buildConfigField("String", "SOURCE_ADDRESS", "\"$sourceAddress\"")
     }
 
     signingConfigs {
@@ -938,7 +936,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release")
-            buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
+            buildConfigField("String", "UPDATE_REPOSITORY", "\"$githubRepository\"")
         }
     }
 
@@ -17568,7 +17566,7 @@ data class AboutActions(
     val openInstallPage: () -> Unit,
     val readLog: suspend () -> String,
     val clearLog: () -> Unit,
-    val sourceAddress: String,     // empty until the public repository exists
+    val sourceAddress: String,     // empty while no repository is set
     val readLicence: suspend (Licence) -> String,
     val back: () -> Unit,
 )
@@ -18535,7 +18533,7 @@ data class AboutActions(
     val openInstallPage: () -> Unit,
     val readLog: suspend () -> String,
     val clearLog: () -> Unit,
-    val sourceAddress: String,         // empty until the public repository exists
+    val sourceAddress: String,         // empty while no repository is set
     val readLicence: suspend (Licence) -> String,
     val back: () -> Unit,
 )
@@ -19357,7 +19355,7 @@ git commit -m "Show the app"
 ## Phase 8: updates from GitHub
 
 At the end the app can find, download and install a newer version of itself.
-The app of Phase 7 is complete without this phase, and all of it stays switched off while `updateRepository` is empty.
+The app of Phase 7 is complete without this phase, and all of it stays switched off while `githubRepository` is empty.
 No test reaches GitHub.
 
 ### Task 32: What GitHub answers
@@ -22178,13 +22176,15 @@ Otherwise remove everything from this task.
 
 At the end the first version is public, and the car can update itself from it.
 
-**This phase waits for the two public repositories.**
-Another session prepares a tool that creates repositories, so this plan has no step for it.
+**This phase needs the public repository `amryadam/quran-radio`.**
 
-| Repository | What is in it |
+| Part of it | What is in it |
 |---|---|
-| Code | This repository, under GPL-3.0. A tag for each version |
-| Downloads | Only a `README.md` and the `LICENSE`. Its releases hold only `quran-radio.apk` and `update.json` |
+| Code | Everything, under GPL-3.0. A tag for each version |
+| Releases | One for each tag, with only `quran-radio.apk` and `update.json` |
+
+The plan first had a second repository for the app alone, from the time when the code was going to be private.
+The user decided on 24 December 2026 for one.
 
 ### Task 39: Release tools
 
@@ -22194,20 +22194,22 @@ A second one publishes, and only a person runs it.
 A public tag cannot be taken back, so everything that can fail comes before it:
 
 1. `tools/release.sh build` checks, tests and builds this commit.
-2. The user makes the commit and its tag public.
+2. The user tags that commit, which is already the tip of `main` on GitHub, and pushes only the tag.
 3. `tools/release.sh pack` checks that the public tag is on the commit of that build, and packs exactly that build.
 4. `tools/publish.sh` publishes it.
 
 | `build` and `pack` refuse when | Why |
 |---|---|
-| `updateRepository` or `sourceAddress` is empty, or both name one repository | The app must find its updates, and its users the source |
-| `versionName` holds anything but digits and dots | It becomes a part of the download address |
+| `githubRepository` is empty or not `OWNER/REPOSITORY` | The app must find its updates, and its users the source |
+| `versionName` is not three numbers with dots | It becomes a part of the download address, and the checks of the branches see only such tags |
 | `versionCode` is not higher than the published one | No car would take the file. The published `update.json` is read for this |
 | Nothing is published yet, and `--first-release` is missing | A repository that does not answer must not look like a first release |
 | Something is not committed | GPL-3.0: every APK leads to exactly its source |
 
 | Only `build` refuses when | Why |
 |---|---|
+| The commit is not the tip of `main` on GitHub | Only checked and merged code is released |
+| The tag is already public on another commit | A public tag never moves |
 | `tools/check-public.sh` finds something private | A pushed secret cannot be taken back |
 | A test, a picture, lint or the size limit fails, or the code changes during the build | |
 | The APK is not signed with the key of `tools/signer.sha256` | No car could ever install an update again |
@@ -22222,9 +22224,9 @@ A public tag cannot be taken back, so everything that can fail comes before it:
 - Create: `tools/release.sh`
 - Create: `tools/update_json.py`
 - Create: `tools/publish.sh`
-- Create: `tools/release-repository/README.md`
-- Create: `release-notes/1.0.en.txt`
-- Create: `release-notes/1.0.ar.txt`
+- Create: `tools/release-test.sh`
+- Create: `release-notes/1.0.0.en.txt`
+- Create: `release-notes/1.0.0.ar.txt`
 
 **Interfaces:**
 
@@ -22237,22 +22239,27 @@ tools/release.sh pack [--first-release]    // writes build/release/{quran-radio.
 tools/publish.sh   // asks, makes a draft with both files, checks it, publishes it
 ```
 
-- [ ] **Step 1: Write the scripts, the notes of the first version and the page of the download repository**
+- [ ] **Step 1: Write the scripts and the notes of the first version**
 
 Create `tools/release.sh`:
 
 ```shell
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Makes one release in build/release. It publishes nothing: tools/publish.sh does that.
-#   tools/release.sh build    checks, tests and builds this commit
-#   (then push the tag, as the script says)
-#   tools/release.sh pack     checks that the public tag is the commit of that build, and packs it
+# Makes one release in build/release. It tags, pushes and publishes nothing.
+#   tools/release.sh build    checks, tests and builds the commit at the tip of main on GitHub
+#   (then the owner tags that commit and pushes only the tag, as the script says)
+#   tools/release.sh pack     checks that the public tag is on the commit of that build, and packs it
+#   (then a person runs tools/publish.sh)
 # Only for the very first release, add --first-release to both.
 set -eu
 cd "$(dirname "$0")/.."
 stop() { echo "STOP: $1" >&2; exit 1; }
-property() { sed -n "s/^$1=//p" gradle.properties; }
+# remote_commit REMOTE REF...: the commit of the last REF that the remote has, or nothing
+remote_commit() {
+    git ls-remote "$@" > "$work/refs" || stop "$1 could not be read"
+    tail -n 1 "$work/refs" | cut -f 1
+}
 
 step=${1:-}
 first=${2:-}
@@ -22262,25 +22269,43 @@ case "$first" in '' | --first-release) ;; *) stop "unknown: $first" ;; esac
 version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
 code=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)
 tag="v$version"
-source=$(property sourceAddress)
-repository=$(property updateRepository)
+repository=$(sed -n 's/^githubRepository=//p' gradle.properties)
+source=https://github.com/$repository
 built=build/built
 out=build/release
 
-# The app puts the name into an address, so it accepts nothing else.
-printf '%s\n' "$version" | grep -Eq '^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$' || stop 'versionName may hold only digits and dots'
-[ -n "$source" ] || stop 'sourceAddress is empty in gradle.properties'
-[ -n "$repository" ] || stop 'updateRepository is empty in gradle.properties'
-[ "$source" != "https://github.com/$repository" ] || stop 'the code and the app need two repositories'
+# The app takes only digits and dots. The checks of the branches see only tags with exactly three numbers.
+printf '%s\n' "$version" | grep -Eq '^[0-9]{1,4}(\.[0-9]{1,4}){2}$' ||
+    stop "versionName must be three numbers with dots, like 1.0.0, and not \"$version\""
+[ -n "$repository" ] || stop 'githubRepository is empty in gradle.properties'
+printf '%s\n' "$repository" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' ||
+    stop 'githubRepository must be OWNER/REPOSITORY'
+case "$repository" in *.git) stop 'githubRepository must not end with .git' ;; esac
 for language in en ar; do
     [ -s "release-notes/$version.$language.txt" ] || stop "release-notes/$version.$language.txt is missing"
 done
 [ -z "$(git status --porcelain)" ] || stop 'there are changes that are not committed'
 commit=$(git rev-parse HEAD)
 
-# No car would take a version that is not newer than the one it has.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+if [ "$step" = build ]; then
+    # Only main is released. The tag goes to origin, and pack looks for it in githubRepository, so both must agree.
+    for remote in origin "$source"; do
+        tip=$(remote_commit "$remote" refs/heads/main)
+        [ "$tip" = "$commit" ] || stop "this commit is not the tip of main at $remote"
+    done
+    tagged=$(remote_commit "$source" "refs/tags/$tag" "refs/tags/$tag^{}")
+    [ -z "$tagged" ] || [ "$tagged" = "$commit" ] || stop "$tag is already public on another commit"
+
+    tools="${ANDROID_HOME:-}/build-tools/$(sed -n 's/^ *buildToolsVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)"
+    for tool in apksigner aapt2; do
+        [ -x "$tools/$tool" ] || stop 'ANDROID_HOME has no build tools of this version'
+    done
+fi
+
+# No car would take a version that is not newer than the one it has.
 status=$(curl -sSL --proto '=https' --proto-redir '=https' -o "$work/update.json" -w '%{http_code}' \
     "https://github.com/$repository/releases/latest/download/update.json") || stop 'the published version could not be read'
 case "$status" in
@@ -22296,34 +22321,36 @@ esac
 
 if [ "$step" = build ]; then
     # Everything that can fail comes before the tag, because a public tag cannot be taken back.
-    tools/check-public.sh
-    ./gradlew :app:clean :app:testDebugUnitTest :app:verifyRoborazziDebug :app:lintDebug :app:assembleRelease
-    [ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain)" ] || stop 'the code changed during the build'
+    tools/check-public.sh || stop 'something private may be in the repository'
+    ./gradlew :app:clean :app:testDebugUnitTest :app:verifyRoborazziDebug :app:lintDebug :app:assembleRelease ||
+        stop 'the tests or the build failed'
+    [ "$(git rev-parse HEAD) $(git status --porcelain)" = "$commit " ] || stop 'the code changed during the build'
 
     [ -f app/build/outputs/apk/release/app-release.apk ] || stop 'the APK is not signed'
     rm -rf "$built" "$out"
     mkdir -p "$built"
     cp app/build/outputs/apk/release/app-release.apk "$built/quran-radio.apk"
-    tools="$ANDROID_HOME/build-tools/$(sed -n 's/^ *buildToolsVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)"
     "$tools/apksigner" verify --print-certs "$built/quran-radio.apk" > "$work/signer" || stop 'the signature is wrong'
     signer=$(sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' "$work/signer" | sort -u)
     # A car refuses an update with another key, so another key must never come this far.
     [ -s tools/signer.sha256 ] || stop "tools/signer.sha256 is missing. This APK is signed with $signer"
     [ "$signer" = "$(cat tools/signer.sha256)" ] || stop "this is not the release key: $signer"
-    "$tools/aapt2" dump badging "$built/quran-radio.apk" > "$built/badging.txt"
+    "$tools/aapt2" dump badging "$built/quran-radio.apk" > "$built/badging.txt" || stop 'the APK cannot be read'
     (cd "$built" && shasum -a 256 quran-radio.apk badging.txt > sums.txt)
     echo "$commit" > "$built/commit.txt"
-    echo "Built $tag from $commit. Now make this commit public:"
-    echo "  git tag $tag $commit && git push $source HEAD:main $tag"
-    echo "Then: tools/release.sh pack $first"
+    echo "Built $tag from $commit, the tip of main."
+    echo 'Now the owner tags this commit and pushes only the tag:'
+    echo "  git tag $tag $commit"
+    echo "  git push origin refs/tags/$tag"
+    echo "Then: tools/release.sh pack${first:+ $first}"
     exit 0
 fi
 
 # GPL-3.0: whoever gets the APK must be able to get exactly its source.
 [ -f "$built/commit.txt" ] || stop 'nothing is built. Run tools/release.sh build'
 [ "$(cat "$built/commit.txt")" = "$commit" ] || stop 'the build came from another commit'
-(cd "$built" && shasum -a 256 -c sums.txt > /dev/null) || stop 'the build was changed'
-public=$(git ls-remote "$source" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f 1)
+(cd "$built" && shasum -a 256 -c sums.txt > /dev/null 2>&1) || stop 'the build was changed'
+public=$(remote_commit "$source" "refs/tags/$tag" "refs/tags/$tag^{}")
 [ "$public" = "$commit" ] || stop "$source has no tag $tag on this commit"
 
 rm -rf "$out"
@@ -22338,7 +22365,7 @@ python3 -I tools/update_json.py "$out" "$version" < "$built/badging.txt"
     echo
     echo "Source code of this version: $source/tree/$tag"
 } > "$out/notes.md"
-echo "Ready in $out. Nothing is published."
+echo "Ready in $out. Nothing is published. A person publishes it with tools/publish.sh"
 ```
 
 Create `tools/update_json.py`:
@@ -22357,7 +22384,7 @@ badging = sys.stdin.read()
 apk = (folder / "quran-radio.apk").read_bytes()
 package = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging, re.M)
 min_sdk = re.search(r"^(?:minSdkVersion|sdkVersion):'(\d+)'", badging, re.M)
-if package[1] != "app.quranradio" or package[3] != version:
+if not package or not min_sdk or package[1] != "app.quranradio" or package[3] != version:
     sys.exit("STOP: this is another app or another version")
 notes = {}
 for language in ("en", "ar"):
@@ -22386,9 +22413,10 @@ set -eu
 cd "$(dirname "$0")/.."
 stop() { echo "STOP: $1" >&2; exit 1; }
 out=build/release
-repository=$(sed -n 's/^updateRepository=//p' gradle.properties)
-[ -n "$repository" ] || stop 'updateRepository is empty in gradle.properties'
-[ "$(ls "$out" 2>/dev/null | sort | tr '\n' ' ')" = 'notes.md quran-radio.apk update.json ' ] ||
+repository=$(sed -n 's/^githubRepository=//p' gradle.properties)
+[ -n "$repository" ] || stop 'githubRepository is empty in gradle.properties'
+# shellcheck disable=SC2012
+[ "$(ls -A "$out" 2>/dev/null | sort | tr '\n' ' ')" = 'notes.md quran-radio.apk update.json ' ] ||
     stop "$out does not hold exactly the files of one release"
 tag="v$(sed -n 's/^  "versionName": "\(.*\)",$/\1/p' "$out/update.json")"
 sum=$(shasum -a 256 "$out/quran-radio.apk" | cut -d ' ' -f 1)
@@ -22403,7 +22431,7 @@ read -r answer
 [ "$answer" = "$tag" ] || stop 'nothing was published'
 
 # A draft first: with immutable releases nothing can be added or corrected later.
-gh release create "$tag" --repo "$repository" --draft --title "$tag" --notes-file "$out/notes.md" \
+gh release create "$tag" --repo "$repository" --verify-tag --draft --title "$tag" --notes-file "$out/notes.md" \
     "$out/quran-radio.apk" "$out/update.json"
 uploaded=$(gh release view "$tag" --repo "$repository" --json assets --jq '.assets[].name' | sort | tr '\n' ' ')
 [ "$uploaded" = 'quran-radio.apk update.json ' ] || stop "the draft holds other files: $uploaded"
@@ -22411,34 +22439,24 @@ gh release edit "$tag" --repo "$repository" --draft=false --latest
 echo "Published. Check it: https://github.com/$repository/releases/latest"
 ```
 
-Create `tools/release-repository/README.md`:
+Create `tools/release-test.sh`.
+It tries each refusal of the two scripts once, and the good way, in throwaway repositories with stand-ins for Gradle, `curl` and `gh`.
+The file in the repository is the reference, so it is not repeated here.
 
-```markdown
-# Quran Radio: downloads
-
-The installable versions of Quran Radio, an unofficial Android app for a car.
-It is not connected to the broadcaster.
-
-- Each release has two files: `quran-radio.apk` is the app, and `update.json` describes it for the app's own check.
-- The app is free software under the GPL-3.0, without warranty.
-- Each release links to the source code of exactly that version.
-- The "Source code" archives that GitHub adds to a release hold only this page and the licence, not the source of the app.
-```
-
-Create `release-notes/1.0.en.txt`:
+Create `release-notes/1.0.0.en.txt`:
 
 ```text
 The first version.
 ```
 
-Create `release-notes/1.0.ar.txt`:
+Create `release-notes/1.0.0.ar.txt`:
 
 ```text
 الإصدار الأول.
 ```
 
 ```shell
-chmod +x tools/release.sh tools/publish.sh
+chmod +x tools/release.sh tools/publish.sh tools/release-test.sh
 ```
 
 `update.json` then looks like this.
@@ -22447,7 +22465,7 @@ The numbers are those of the trial build of this plan.
 ```json
 {
   "versionCode": 1,
-  "versionName": "1.0",
+  "versionName": "1.0.0",
   "minSdk": 28,
   "size": 3890316,
   "sha256": "6079086f05ed4dea4bb47e0e3c0f84d0233e95109ea33b6e0f1ffddb2fc5f8f1",
@@ -22464,7 +22482,13 @@ The numbers are those of the trial build of this plan.
 tools/release.sh build; tools/publish.sh
 ```
 
-Expected: `STOP: sourceAddress is empty in gradle.properties`, and `STOP: updateRepository is empty in gradle.properties`.
+Expected: `STOP: githubRepository is empty in gradle.properties` twice, while it is empty.
+
+```shell
+tools/release-test.sh
+```
+
+Expected: `All 53 cases passed.`
 
 - [ ] **Step 3: Commit**
 
@@ -22473,46 +22497,21 @@ git add \
   tools/release.sh \
   tools/update_json.py \
   tools/publish.sh \
-  tools/release-repository/README.md \
-  release-notes/1.0.en.txt \
-  release-notes/1.0.ar.txt
+  tools/release-test.sh \
+  release-notes/1.0.0.en.txt \
+  release-notes/1.0.0.ar.txt
 git commit -m "Add the release tools"
 ```
 
-- [ ] **Step 4: The user decides how the public history begins**
+- [x] **Step 4: Begin the public history with a clean first commit**
 
-The branches of the design hold old commits with a personal email address and with folders of one computer.
-A push would publish them for ever.
-This plan recommends to start the public repository with one clean first commit of the finished tree.
-The complete history stays on this computer.
-Do this step only after the user said yes to it.
-
-```shell
-git switch --orphan public
-git checkout main -- .
-tools/check-public.sh
-git commit -m "Add the Quran Radio app"
-tools/check-public.sh
-```
-
-Expected: The first check looks at the files and may still name old commits.
-Files must not be named: correct them first, `BRIEF.md` included.
-The second check still looks at every branch of this computer, so make a fresh copy with only this branch and check there.
-
-```shell
-git clone --single-branch --branch public . ../quran-radio-public
-cd ../quran-radio-public
-git config --local user.name 'NAME TO SHOW'
-git config --local user.email 'ID+LOGIN@users.noreply.github.com'
-tools/check-public.sh
-```
-
-Expected: `Nothing private found.`
-From now on the work goes on in this copy, and its `origin` becomes the public code repository.
+The branches of the design hold old commits with folders of one computer.
+So the project began again in a new repository without them.
+The old history stays on this computer and is never pushed.
 
 ### Task 40: First release and first update
 
-**Needs the two public repositories, and the user's yes for each push and each release.**
+**Needs the user's yes for the upload of the repository and for each release.**
 The last steps are car checks, so they also need the user's go-ahead for the car.
 
 Two open points belong to the user before the first push:
@@ -22530,41 +22529,47 @@ Two open points belong to the user before the first push:
 - Produces:
 
 ```text
-// Version 1.0 on GitHub, and a car that updated itself to 1.1
+// Version 1.0.0 on GitHub, and a car that updated itself to 1.1.0
 ```
 
-- [ ] **Step 1: Prepare the download repository**
+- [ ] **Step 1: Name the repository**
 
-It holds only `tools/release-repository/README.md` as `README.md`, and the `LICENSE`.
-The user switches on "Immutable releases" in its settings, so that a published file can never be exchanged ([about immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)).
-GitHub adds "Source code" archives to each release by itself.
-They hold only the files of that repository, so nothing private, and the README says so.
-
-- [ ] **Step 2: Name both repositories**
-
-Fill in `updateRepository=OWNER/REPOSITORY` and `sourceAddress=https://github.com/OWNER/REPOSITORY` in `gradle.properties`.
+```properties
+# gradle.properties
+githubRepository=amryadam/quran-radio
+```
 
 ```shell
 git add gradle.properties
-git commit -m "Name the public repositories"
+git commit -m "Keep the app and its code in one repository"
 ```
 
-- [ ] **Step 3: Test and build the release**
+- [ ] **Step 2: Upload the repository, after the user's yes**
+
+Show the user what becomes public before anything leaves this computer, and wait for a clear yes.
+Then the work goes the usual way: the feature branch into `dev` with `--no-ff`, and `dev` into `main` with a pull request and a merge commit.
+The user switches on "Immutable releases" in the settings, so that a published file can never be exchanged ([about immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)).
+GitHub adds "Source code" archives to each release by itself.
+They hold the source code of its tag.
+
+- [ ] **Step 3: Test and build the release from the tip of `main`**
 
 ```shell
+git fetch origin
+git switch --detach origin/main
 tools/release.sh build --first-release
 ```
 
-Expected: `Built v1.0 from` and the commit, and then the two commands that make this commit public.
-Nothing is public yet, so a failure here costs nothing: correct it, commit, and run the script again.
+Expected: `Built v1.0.0 from` and the commit, and then the two commands for the tag.
+No tag is public yet, so a failure here costs nothing: correct it, merge it into `main`, and run the script again.
 
-- [ ] **Step 4: The user makes this commit and its tag public**
+- [ ] **Step 4: The user tags that commit and pushes only the tag**
 
-The script printed these lines with the real names.
+The script printed these lines with the real commit.
 
 ```shell
-git tag v1.0
-git push https://github.com/OWNER/REPOSITORY HEAD:main v1.0
+git tag v1.0.0 COMMIT
+git push origin refs/tags/v1.0.0
 ```
 
 - [ ] **Step 5: Pack the release**
@@ -22573,7 +22578,7 @@ git push https://github.com/OWNER/REPOSITORY HEAD:main v1.0
 tools/release.sh pack --first-release
 ```
 
-Expected: `Ready in build/release. Nothing is published.`
+Expected: `Ready in build/release. Nothing is published.`, and who publishes it.
 
 - [ ] **Step 6: Install this version in the car and look at "About"**
 
@@ -22591,12 +22596,12 @@ tools/publish.sh
 ```
 
 Expected: `Published.`
-Open the release page: two files, and a link to the source code of `v1.0`.
+Open the release page: two files, and a link to the source code of `v1.0.0`.
 
 - [ ] **Step 8: Make a second version to try the update**
 
-In `app/build.gradle.kts` set `versionCode = 2` and `versionName = "1.1"`, and write `release-notes/1.1.en.txt` and `release-notes/1.1.ar.txt`.
-Commit, and repeat Steps 3, 4, 5 and 7 for it, without `--first-release`.
+In `app/build.gradle.kts` set `versionCode = 2` and `versionName = "1.1.0"`, and write `release-notes/1.1.0.en.txt` and `release-notes/1.1.0.ar.txt`.
+Merge it into `main` as before, and repeat Steps 3, 4, 5 and 7 for it, without `--first-release`.
 The script reads the published version 1 and accepts 2.
 
 - [ ] **Step 9: Check 19, the update in the car**
@@ -22605,7 +22610,7 @@ Do it while parked, with the radio playing.
 
 | Step | What should happen |
 |---|---|
-| Connect the car to a Wi-Fi with the radio on | Within a minute the log says `Update check: 1.1`. The settings row "About" says "Update available" |
+| Connect the car to a Wi-Fi with the radio on | Within a minute the log says `Update check: 1.1.0`. The settings row "About" says "Update available" |
 | Tap "Download" | The size grows, and "Cancel" works |
 | Tap "Install" | For a moment there is no button. Then Android asks whether to install, and "Cancel" is there. If the car does not allow it, the card says how |
 | Confirm | The app is replaced, and the radio comes back by itself |
