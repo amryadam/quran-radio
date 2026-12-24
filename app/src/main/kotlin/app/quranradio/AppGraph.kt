@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -41,6 +43,11 @@ import app.quranradio.schedule.StoredScheduleRepository
 import app.quranradio.settings.Settings
 import app.quranradio.storage.savedValues
 import app.quranradio.text.RadioTexts
+import app.quranradio.update.ApkCheck
+import app.quranradio.update.SessionInstaller
+import app.quranradio.update.UpdateApi
+import app.quranradio.update.UpdateSchedule
+import app.quranradio.update.Updates
 import app.quranradio.usage.StoredUsageMeter
 import app.quranradio.usage.eachMinuteWhile
 import app.quranradio.usage.heartbeat
@@ -78,6 +85,7 @@ class AppGraph(
     testPlayer: StreamPlayer? = null,
     testSchedule: ScheduleSource? = null,
     testPictures: PictureSource? = null,
+    updateRepository: String = BuildConfig.UPDATE_REPOSITORY,
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -117,7 +125,7 @@ class AppGraph(
         focus = AndroidFocusGate(audio, handler, ::emit),
         sessions = AndroidSessionWatch(context, handler, clocks.elapsedMs, ::emit),
         voices = AndroidVoiceWatch(audio, handler, ::emit),
-        network = AndroidNetworkWatch(connectivity, handler, onWifi = {}, ::emit),
+        network = AndroidNetworkWatch(connectivity, handler, ::checkForUpdate, ::emit),
         timers = HandlerTimers(handler, ::emit),
         sound = AndroidCarSound(audio),
         store = store,
@@ -131,9 +139,43 @@ class AppGraph(
         startWithCar = { settings.values.value.startWithCar },
         elapsedMs = clocks.elapsedMs,
         log = log,
-        withoutRadio = {},
+        withoutRadio = ::checkOnceOnWifi,
         startRadio = { RadioService.play(context, StartKind.AUTOMATIC) },
     )
+
+    /** Null while no repository is set in gradle.properties. */
+    val updates: Updates? = updateRepository.ifEmpty { null }?.let { repository ->
+        Updates(
+            source = UpdateApi(UpdateApi.releasesOf(repository), usage::addBytes),
+            folder = File(cache, "update"),
+            saved = savedValues(context, "update"),
+            scope = scope,
+            installedVersion = BuildConfig.VERSION_CODE.toLong(),
+            now = clocks.now,
+            elapsedMs = clocks.elapsedMs,
+            bootCount = { RadioStore.bootCount(context.contentResolver) },
+            radioIsOn = { controller.state.value.wanted },
+            isRight = ApkCheck(context)::isRight,
+            installer = SessionInstaller(context),
+            log = log,
+        )
+    }
+
+    private val updateSchedule = UpdateSchedule(context)
+
+    /** On this Wi-Fi and on nothing else. */
+    private fun checkForUpdate(wifi: Network) {
+        updates?.checkByItself { wifi.openConnection(it) }
+    }
+
+    private fun currentWifi(): Network? = connectivity.activeNetwork?.takeIf {
+        connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
+
+    /** While the radio does not run, nobody here hears of Wi-Fi, so Android runs the job: at once if it is there. */
+    private fun checkOnceOnWifi() {
+        if (updates != null && !updates.checkedSinceBoot()) updateSchedule.once()
+    }
 
     private lateinit var loading: Job
 
@@ -177,6 +219,13 @@ class AppGraph(
         work()
     }
 
+    /** A new version runs for the first time. The radio goes on if it was on. */
+    suspend fun onAppReplaced() {
+        log.add("App replaced, version ${BuildConfig.VERSION_NAME}")
+        widgets.redraw()
+        if (updates?.onReplaced() == true) RadioService.play(context, StartKind.AUTOMATIC)
+    }
+
     fun redrawWidgets(): Job = whenLoaded { widgets.redraw() }
 
     /** Called once, right after the creation. The disk is read on other threads. */
@@ -186,6 +235,7 @@ class AppGraph(
             launch { store.load() }
             launch { usage.load() }
             launch { position.load() }
+            updates?.let { launch { it.load() } }
         }
         watchClock()
         whenLoaded { startWork() }
@@ -205,6 +255,12 @@ class AppGraph(
         }
         scope.launch {
             controller.state.map { it.wanted }.distinctUntilChanged().collect { if (it) position.readLast() }
+        }
+        scope.launch { screenOpen.collect { open -> if (open) currentWifi()?.let(::checkForUpdate) } }
+        scope.launch {
+            // The running radio hears of each Wi-Fi itself. When it ends, the job takes over.
+            controller.state.map { it.wanted }.distinctUntilChanged().drop(1)
+                .collect { on -> if (on) updateSchedule.cancel() else checkOnceOnWifi() }
         }
         scope.launch { keepSchedule() }
         scope.launch { keepWidgets() }

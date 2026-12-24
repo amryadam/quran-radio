@@ -10,6 +10,8 @@
     <!-- Asked for only when the driver wants prayer times. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- For updates, which the driver starts and Android confirms. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature
         android:name="android.hardware.location.gps"
         android:required="false" />
@@ -108,6 +110,25 @@
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The check for updates, which Android starts on Wi-Fi. -->
+        <service
+            android:name=".update.UpdateJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- What Android says about an installation. -->
+        <receiver
+            android:name=".update.InstallReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".update.ReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

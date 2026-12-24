@@ -16,6 +16,9 @@ class SilentPlayer : StreamPlayer {
 open class TestApp : QuranRadioApp() {
     val player = SilentPlayer()
 
-    override fun newGraph() =
-        AppGraph(this, player, { throw IOException("no internet") }, { throw IOException("no internet") })
+    protected fun graph(updateRepository: String) = AppGraph(
+        this, player, { throw IOException("no internet") }, { throw IOException("no internet") }, updateRepository,
+    )
+
+    override fun newGraph() = graph(updateRepository = "")
 }

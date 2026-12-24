@@ -29,6 +29,7 @@ class ManifestTest {
                 "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
                 Manifest.permission.RECEIVE_BOOT_COMPLETED,
                 Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.REQUEST_INSTALL_PACKAGES,
             ),
             asked.toSet(),
         )
