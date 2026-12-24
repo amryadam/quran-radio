@@ -53,21 +53,14 @@ Tests hold most of these rules: `AlignmentTest`, `PaletteTest`, `RedrawTest`, `D
 ## Size of the screen
 
 `PageFrame` stands around every page, in the app and in the tests of the pages.
-It keeps the page clear of the car's bars and scales everything in it.
+It keeps the page clear of the car's bars.
 
-- The pages are drawn for a window of 1200 x 480 dp.
-- The scale is the smaller of height / 480 and width / 1200, never below 1 and never above 2.
-- Every size in dp and sp in this document is a drawn one, before the scale.
-- The car's own text size stays as it is, on top of the scale.
+- The car's window is 1760 x 656 dp without the bars, at 160 dpi.
+- Buttons, letters and the picture have the same size in every window, and the space between them grows.
+  A trial made everything 1.37 times larger to fill the car's window, and the driver found it too large.
+- The car's own text size counts.
 
-| Window without the bars | Scale | The page measures |
-| --- | --- | --- |
-| The car, 1760 x 656 dp at 160 dpi | 1.37 | 1288 x 480 dp |
-| 1200 x 480 dp | 1 | 1200 x 480 dp |
-| 1280 x 800 dp | 1.07 | 1200 x 750 dp |
-| A phone, 400 x 800 dp | 1 | 400 x 800 dp |
-
-`AlignmentTest` checks the edges of the pages in these windows, at text size 1 and 1.3.
+`AlignmentTest` checks the edges of the pages in the car's window, at 1200 x 480, at 1280 x 800 and on a phone, at text size 1 and 1.3.
 The reference pictures whose names start with `car_` have the size and density of the car.
 
 ## Home
@@ -76,7 +69,7 @@ The reference pictures whose names start with `car_` have the size and density o
 The large button, the picture and the texts beside them start on one line.
 The button and the picture also end on one line, with and without "Stay stopped".
 The picture is as high as the button, and loses its sides when the width is short.
-In the car it is whole.
+In the car it is whole, and the space above the row is the same as below it.
 The page fits without scrolling from 360 dp in height, at the car's normal text size.
 With larger text it scrolls instead of losing its end.
 
