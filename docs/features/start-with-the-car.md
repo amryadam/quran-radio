@@ -1,11 +1,12 @@
 # Start with the car
 
-How the radio starts by itself, at most once for each start of the car.
+How the radio and its screen start by themselves, at most once for each start of the car.
 
 ## Invariants
 
 - At most one automatic start for each boot.
-- No screen opens at the car start.
+- The main screen comes to the front with the radio, and only at the car start.
+  With "Start with the car" off, neither starts.
 - Nothing touches normal storage before the user is unlocked, and that includes `AppGraph`.
 - The boot is marked on the disk before the radio starts.
   Otherwise a crash could start it again and again.
@@ -40,7 +41,7 @@ Each one is enough, and the first one wins.
     |
     +-- this boot was handled ------------> nothing
     |
-    +-- else: save the boot, then play (automatic)
+    +-- else: save the boot, show the screen, then play (automatic)
 ```
 
 - A boot is recognised by Android's `BOOT_COUNT`.
@@ -53,6 +54,18 @@ Each one is enough, and the first one wins.
   See [updates.md](updates.md).
 
 What an automatic start does with other sound is in [radio.md](radio.md#two-ways-to-start).
+
+## The screen at the start
+
+While the car starts, its home screen and other apps still open their own pages.
+In the car, DiPlay opened its page 5 s after the first trigger, and the home screen came back 2 s later.
+
+- `AppGraph` opens the main screen at once, and looks again after 4, 8 and 12 s.
+  If the screen is not in front then, it opens again.
+- After 12 s it never opens by itself, because from then on the driver has chosen what is in front.
+- An update or a restarted service opens no screen.
+- From Android 10 on, an app may not open a page from the background.
+  There only the sound starts.
 
 ## After a killed process, and after sleep
 

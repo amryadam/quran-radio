@@ -22,10 +22,11 @@ class BootStartTest {
     private var on = true
     private var elapsed = 20_000L
     private var starts = 0
+    private var screens = 0
     private var without = 0
     private val values = MemoryValues()
     private val store = RadioStore(values) { boot }
-    private val bootStart = BootStart(store, { on }, { elapsed }, FakeLog(), { without++ }) { starts++ }
+    private val bootStart = BootStart(store, { on }, { elapsed }, FakeLog(), { without++ }, { screens++ }) { starts++ }
 
     private fun send(trigger: BootTrigger) = onMain { bootStart.onTrigger(trigger) }
 
@@ -50,6 +51,12 @@ class BootStartTest {
         send(BootTrigger.BOOT_COMPLETED)
         assertEquals(1, starts)
         assertEquals(1, without)
+        assertEquals("the screen stays away too", 1, screens)
+    }
+
+    @Test fun theScreenComesOnceWithTheRadio() {
+        BootTrigger.entries.forEach(::send)
+        assertEquals(1, screens)
     }
 
     @Test fun aTapBeforeTheTriggerCountsAsHandled() {

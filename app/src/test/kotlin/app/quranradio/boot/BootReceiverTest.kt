@@ -9,8 +9,10 @@ import android.os.Looper
 import android.os.UserManager
 import android.provider.Settings
 import app.quranradio.eventually
+import app.quranradio.graph
 import app.quranradio.radio.RadioService
 import app.quranradio.testContext
+import app.quranradio.ui.MainActivity
 import java.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +22,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,13 +63,31 @@ class BootReceiverTest {
         assertNull(startedService())
     }
 
-    /** The radio starts in the background. The car's own screen or CarPlay stays in front. */
-    @Test fun noScreenEverOpensByItself() {
-        listOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED).forEach {
-            BootReceiver().onReceive(context, Intent(it))
-        }
+    private fun startedScreen() = shadowOf(context as Application).nextStartedActivity
+
+    /** Seen in the car: DiPlay opens its own page 5 s after the start, and the home screen comes back 2 s later. */
+    @Test fun theScreenComesInFrontAgainWhileOtherAppsStart() {
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
         assertTheRadioStarts()
-        assertNull(shadowOf(context as Application).nextStartedActivity)
+        val screen = startedScreen()
+        assertEquals(MainActivity::class.java.name, screen.component!!.className)
+        assertTrue(screen.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        context.graph.screenOpen.value = true
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+        assertNull("it is in front", startedScreen())
+        context.graph.screenOpen.value = false
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+        assertEquals(MainActivity::class.java.name, startedScreen()?.component?.className)
+    }
+
+    /** After 12 s the other apps are done, and from then on whatever is in front was opened by the driver. */
+    @Test fun laterTheScreenStaysWhereTheDriverPutIt() {
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertTheRadioStarts()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(12))
+        repeat(4) { assertNotNull(startedScreen()) }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10))
+        assertNull(startedScreen())
     }
 
     @Test fun aLockedUserStartsAfterTheUnlock() {
