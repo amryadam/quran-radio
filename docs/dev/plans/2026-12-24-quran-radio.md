@@ -404,7 +404,7 @@ They belong to version 0.2.0, and the spec already says the new rules.
 
 | What the user saw or asked | Cause | Change |
 |---|---|---|
-| The radio came back 13 s after a CarPlay song | 5 s of waiting, 5 s more because DiPlay's silent track counted as music, 3 s for a new connection | It waits 1 s, believes DiPlay's session, and keeps the stream loaded: `RadioAction.Hold` |
+| The radio came back 13 s after a CarPlay song | 5 s of waiting, 5 s more because DiPlay's silent track counted as music, 3 s for a new connection | It waits 0.5 s, believes DiPlay's session, and keeps the stream loaded: `RadioAction.Hold` |
 | The radio ended when Twitter was opened on the phone, and did not come back | Twitter opened CarPlay's sound without a session that plays, and the radio took it for an app of the car | It pauses, and comes back when that player closes: `waitsForTrack` |
 | The button and the picture were not aligned | The picture was 180 dp high and the button 240 dp | The picture is as high as the button, and the row stands in the middle. A trial that also scaled every page to the window was too large for the user |
 | No prayer times, because the car has no GPS | Only the GPS was asked | `PlaceSearch` also asks for the approximate place of the internet address, and takes it if it is right to 100 km |

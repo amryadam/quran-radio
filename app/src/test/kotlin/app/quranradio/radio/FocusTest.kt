@@ -165,7 +165,7 @@ class FocusTest {
         assertTrue(radio.ready)
         assertTrue(radio.timers.isEmpty())
         radio.voice()
-        radio.advance(999)
+        radio.advance(499)
         assertEquals(Phase.YIELDED, radio.phase)
         radio.advance(1)
         assertEquals(listOf(RequestFocus, Connect(OFFICIAL)), radio.done().takeLast(2))
@@ -179,7 +179,7 @@ class FocusTest {
         radio.voice()
         radio.advance(1_000)
         assertEquals(Phase.YIELDED, radio.phase)
-        radio.advance(1_000)
+        radio.advance(500)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
@@ -197,7 +197,7 @@ class FocusTest {
         radio.sessions(access(carPlayPlaying = true))
         radio.advance(180_000)
         radio.carPlayPauses()
-        radio.advance(1_000)
+        radio.advance(500)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
@@ -205,14 +205,14 @@ class FocusTest {
         phoneAppOpens()
         radio.send(RadioEvent.NetworkLost)
         radio.voice()
-        radio.advance(1_000)
+        radio.advance(500)
         assertEquals(Phase.WAITING_FOR_INTERNET, radio.phase)
         radio.voice(media = true)
         radio.send(RadioEvent.NetworkAvailable)
         radio.advance(60_000)
         assertEquals(Phase.YIELDED, radio.phase)
         radio.voice()
-        radio.advance(1_000)
+        radio.advance(500)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
