@@ -383,6 +383,18 @@ Not checked, because it needs the public repository: a real check, download and 
 The commands of Tasks 17, 37 and 40 were not run.
 In Task 16 only the build and the signature check were tried.
 
+## State on 24 December 2026
+
+| Tasks | State |
+|---|---|
+| 1 to 16, 18 to 36, 39 | Done |
+| 17, 37 | Open, because they need the car |
+| 38 | Only if the first start in the car takes more than 1.5 s |
+| 40 | Open. It begins with the user's yes for the upload |
+
+Three reviews at the end found faults in this plan's code, and they are corrected in the repository.
+Where the code here differs from the files of the repository, the files count.
+
 ## Phase 1: project and decision core
 
 At the end every playing rule of the spec works and is tested, without any Android code.

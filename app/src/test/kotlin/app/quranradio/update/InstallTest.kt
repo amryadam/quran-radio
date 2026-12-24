@@ -45,7 +45,7 @@ class TakenBackSession : ShadowPackageInstaller.ShadowSession() {
         throw SecurityException("commit not allowed after destruction")
 }
 
-/** The real app as it is now: no repository is set. */
+/** The real app in a debug build, which has no repository. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class InstallTest {
