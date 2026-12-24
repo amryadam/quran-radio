@@ -12,6 +12,7 @@
     <string name="state_pausing_carplay">جارٍ إيقاف موسيقى CarPlay</string>
     <string name="state_paused_call">توقّف مؤقت لمكالمة أو مساعد صوتي</string>
     <string name="state_paused_directions">توقّف مؤقت لإرشادات الطريق</string>
+    <string name="state_needs_tap">توقّف مؤقت. اضغط «تشغيل» للمتابعة</string>
     <string name="state_retrying">لا يصل البث. جارٍ المحاولة مرة أخرى</string>
     <string name="state_connecting">جارٍ الاتصال</string>
     <string name="state_live">مباشر</string>
@@ -23,6 +24,7 @@
     <string name="short_pausing_carplay">جارٍ إيقاف CarPlay</string>
     <string name="short_paused_call">توقّف لمكالمة</string>
     <string name="short_paused_directions">توقّف للإرشادات</string>
+    <string name="short_needs_tap">اضغط «تشغيل»</string>
     <string name="short_retrying">محاولة أخرى</string>
     <string name="comes_back">يعود الراديو وحده بعد انتهائها</string>
     <string name="play">تشغيل</string>

@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserManager
 import app.quranradio.graph
-import app.quranradio.holdWhile
 
 /** Runs before the user is unlocked, so it touches no normal storage until then. */
 class BootReceiver : BroadcastReceiver() {
@@ -20,30 +19,40 @@ class BootReceiver : BroadcastReceiver() {
             else -> return
         }
         val app = context.applicationContext
-        if (app.getSystemService(UserManager::class.java).isUserUnlocked) {
-            holdWhile(app.graph) { bootStart.onTrigger(trigger) }
-        } else {
-            waitForUnlock(app, trigger, goAsync())
+        val letGo = hold()
+        onceUnlocked(app) {
+            app.graph.whenLoaded {
+                try {
+                    app.graph.bootStart.onTrigger(trigger)
+                } finally {
+                    letGo()
+                }
+            }
         }
     }
 
-    /** Holding the broadcast for a moment keeps the process alive until the unlock, which follows at once. */
-    private fun waitForUnlock(app: Context, trigger: BootTrigger, broadcast: PendingResult?) {
-        var held = broadcast
-        val handler = Handler(Looper.getMainLooper())
-        fun letGo() {
+    /**
+     * Holding the broadcast keeps the process alive until the unlock, which follows at once, and until the start.
+     * Other apps wait for their turn meanwhile, so it ends after 5 s. The work goes on without it.
+     */
+    private fun hold(): () -> Unit {
+        var held: PendingResult? = goAsync() // null when a test calls the receiver itself
+        val letGo = {
             held?.finish()
             held = null
         }
-        handler.postDelayed(::letGo, HOLD_MS)
+        Handler(Looper.getMainLooper()).postDelayed(letGo, HOLD_MS)
+        return letGo
+    }
+
+    private fun onceUnlocked(app: Context, work: () -> Unit) {
+        val users = app.getSystemService(UserManager::class.java)
+        if (users.isUserUnlocked) return work()
         var done = false
         fun start() {
             if (done) return
             done = true
-            app.graph.whenLoaded {
-                app.graph.bootStart.onTrigger(trigger)
-                letGo()
-            }
+            work()
         }
         val unlocked = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -53,7 +62,7 @@ class BootReceiver : BroadcastReceiver() {
         }
         app.registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_UNLOCKED)) // only Android can send it
         // The unlock may have come between the first look and the registration.
-        if (app.getSystemService(UserManager::class.java).isUserUnlocked) start()
+        if (users.isUserUnlocked) start()
     }
 
     private companion object {

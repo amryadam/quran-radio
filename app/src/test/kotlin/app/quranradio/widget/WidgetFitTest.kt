@@ -66,6 +66,7 @@ class WidgetFitTest {
         playing.copy(voice = VoiceSnapshot(callOrAssistant = true)),
         playing.copy(voice = VoiceSnapshot(guidance = true)),
         playing.copy(focus = Focus.LOST_FOR_NOW),
+        playing.copy(focus = Focus.LOST_FOR_NOW, needsTap = true),
         playing.copy(player = PlayerPhase.RETRY_WAIT),
         playing.copy(player = PlayerPhase.CONNECTING),
     )

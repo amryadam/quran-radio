@@ -39,6 +39,7 @@ class StreamTest {
         radio.send(RadioEvent.NetworkAvailable)
         assertFalse(radio.done().any { it is Connect })
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(Connect(OFFICIAL), radio.done().last())
     }
 
@@ -59,6 +60,7 @@ class StreamTest {
         radio.send(RadioEvent.NetworkAvailable)
         assertEquals(listOf(SetMuted(true), Disconnect), radio.done())
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(Connect(OFFICIAL), radio.done().last())
     }
 
@@ -172,6 +174,7 @@ class StreamTest {
         assertEquals(listOf(SetMuted(true), Disconnect), radio.done())
         assertEquals(Phase.INTERRUPTED, radio.phase)
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(Connect(OFFICIAL), radio.done().last())
     }
 
@@ -184,6 +187,7 @@ class StreamTest {
         radio.advance(60_000)
         assertTrue(radio.done().isEmpty())
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(listOf<RadioAction>(Connect(OFFICIAL)), radio.done())
     }
 
@@ -211,8 +215,9 @@ class StreamTest {
     @Test fun aShortMuteKeepsTheConnection() {
         radio.playing()
         radio.voice(call = true)
-        radio.advance(29_999)
+        radio.advance(24_999)
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(listOf<RadioAction>(SetMuted(true), SetMuted(false)), radio.done())
     }
 
@@ -221,6 +226,7 @@ class StreamTest {
         radio.voice(call = true)
         radio.advance(30_001)
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(Connect(OFFICIAL), radio.done().last())
     }
 

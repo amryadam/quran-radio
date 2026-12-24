@@ -51,6 +51,7 @@ class VoiceAndSessionTest {
         radio.voice(call = true)
         radio.advance(10_000)
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(listOf<RadioAction>(SetMuted(true), SetMuted(false)), radio.done())
         assertFalse(Timer.MUTE_LIMIT in radio.timers)
     }
@@ -60,6 +61,7 @@ class VoiceAndSessionTest {
         radio.voice(call = true)
         radio.advance(300_000)
         radio.voice(call = false)
+        radio.advance(5_000)
         assertEquals(listOf(SetMuted(true), Disconnect, Connect(OFFICIAL)), radio.done())
     }
 
@@ -120,6 +122,7 @@ class VoiceAndSessionTest {
         radio.voice(call = true, guidance = true)
         assertEquals(Phase.INTERRUPTED, radio.phase)
         radio.voice(guidance = true)
+        radio.advance(5_000)
         assertEquals(Phase.PLAYING, radio.phase)
     }
 }

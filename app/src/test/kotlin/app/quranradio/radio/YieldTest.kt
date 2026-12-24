@@ -111,23 +111,34 @@ class YieldTest {
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    @Test fun aNavigationVoiceHoldsItBackUntilItIsIgnored() {
+    /**
+     * Android 9 counts a navigation stream as active music, also one that gives only silence.
+     * The voice is ignored after 30 s, but the radio stays on the safe side until the stream closes.
+     */
+    @Test fun anOpenNavigationStreamHoldsItBackUntilItCloses() {
         radio.yielded()
         radio.voice(guidance = true)
+        radio.musicActive = true
         radio.carPlayPauses()
-        radio.advance(29_999)
+        radio.advance(3_600_000)
         assertStillWaiting()
-        radio.advance(5_001)
+        assertTrue(radio.state.guidanceIgnored)
+        radio.voice()
+        radio.musicActive = false
+        radio.advance(5_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    @Test fun aNavigationVoiceThatWasOpenBeforeYieldingIsIgnoredInTime() {
+    @Test fun aNavigationStreamThatWasOpenBeforeYieldingHoldsItBackToo() {
         radio.playing()
         radio.voice(guidance = true)
+        radio.musicActive = true
         radio.carPlayMusicStarts()
         radio.carPlayPauses()
-        radio.advance(27_000 + 5_000)
-        assertEquals(Phase.CONNECTING, radio.phase)
+        radio.advance(3_600_000)
+        assertStillWaiting()
+        radio.play()
+        assertEquals("a tap does not wait for it", Phase.CONNECTING, radio.phase)
     }
 
     @Test fun anotherAppHoldsItBack() {
@@ -135,6 +146,29 @@ class YieldTest {
         radio.sessions(access(carPlayPresent = true, otherPlaying = true))
         radio.advance(300_000)
         assertStillWaiting()
+        radio.carPlayPauses()
+        radio.advance(5_000)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aPlayerOfAnotherKindHoldsItBack() {
+        radio.yielded()
+        radio.carPlayPauses()
+        radio.voice(other = true)
+        radio.advance(300_000)
+        assertStillWaiting()
+        assertTrue(radio.timers.isEmpty())
+        radio.voice()
+        radio.advance(4_999)
+        assertStillWaiting()
+        radio.advance(1)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    /** Active music decides about music tracks: DiPlay may leave its own open without any sound in it. */
+    @Test fun anOpenMusicTrackThatGivesNoSoundDoesNotHoldItBack() {
+        radio.yielded()
+        radio.voice(media = true)
         radio.carPlayPauses()
         radio.advance(5_000)
         assertEquals(Phase.CONNECTING, radio.phase)

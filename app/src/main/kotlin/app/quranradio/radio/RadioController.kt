@@ -142,7 +142,8 @@ class RadioController(
     }
 
     private fun describe(voice: VoiceSnapshot) =
-        "call or assistant ${voice.callOrAssistant}, guidance ${voice.guidance}"
+        "call or assistant ${voice.callOrAssistant}, guidance ${voice.guidance}, " +
+            "music player ${voice.media}, other player ${voice.other}"
 
     private fun describe(sessions: SessionSnapshot): String {
         val carPlay = when {

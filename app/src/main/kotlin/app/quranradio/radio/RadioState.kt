@@ -23,6 +23,8 @@ data class SessionSnapshot(
 data class VoiceSnapshot(
     val callOrAssistant: Boolean = false,
     val guidance: Boolean = false,
+    val media: Boolean = false,               // music or speech of somebody else, also an open but silent CarPlay track
+    val other: Boolean = false,               // any other player: a ringtone, an alarm, or a kind that Android hides
 )
 
 data class RadioState(
@@ -38,9 +40,11 @@ data class RadioState(
     val failedRounds: Int = 0,
     val sessions: SessionSnapshot = SessionSnapshot(),
     val voice: VoiceSnapshot = VoiceSnapshot(),
-    val inCall: Boolean = false,              // a look at the audio mode saw a call, less than 5 quiet seconds ago
-    val modeNormalSinceMs: Long? = null,      // the first normal look after that call
+    val inCall: Boolean = false,              // a voice or the audio mode showed a call, and it is not over yet
+    val callGoneSinceMs: Long? = null,        // since when neither of them shows that call
+    val lossExplained: Boolean = false,       // somebody was seen while the focus is away
     val silentSinceMs: Long? = null,          // the first silent look since a gain is missing
+    val needsTap: Boolean = false,            // nothing explains the missing gain, so only the driver asks again
     val afterCarPlay: Boolean = false,        // gave way to CarPlay music and has not come back yet
     val guidanceIgnored: Boolean = false,     // a guidance player that is open but taken as silent
     val lossAtMs: Long? = null,               // set from a loss until focus is held again
@@ -54,6 +58,11 @@ data class RadioState(
     val callMutes: Boolean
         get() = voice.callOrAssistant || inCall
 
+    /** The voice of a call is gone. Only a look at the audio mode after 5 quiet seconds can say that it is over. */
+    val callEndIsDue: Boolean
+        get() = wanted && online && inCall && !voice.callOrAssistant &&
+            gate == Gate.NONE && focus != Focus.CHECKING && !gainIsDue // these waits look by themselves
+
     val guidanceMutes: Boolean
         get() = voice.guidance && !guidanceIgnored
 
@@ -63,11 +72,19 @@ data class RadioState(
 
     /** Nothing else is heard, as far as events can tell. The audio mode is looked at separately. */
     val quiet: Boolean
-        get() = !sessions.carPlayPlaying && !sessions.otherPlaying && !voice.callOrAssistant && !guidanceMutes
+        get() = !sessions.carPlayPlaying && !sessions.otherPlaying &&
+            !voice.callOrAssistant && !guidanceMutes && !voice.other
+
+    private val focusIsAway: Boolean
+        get() = wanted && (focus == Focus.LOST_FOR_NOW || focus == Focus.DELAYED)
 
     /** The focus is lost for a moment and nobody can be heard, so the gain should come now. */
     val gainIsDue: Boolean
-        get() = wanted && online && (focus == Focus.LOST_FOR_NOW || focus == Focus.DELAYED) && quiet
+        get() = focusIsAway && online && quiet && !voice.media
+
+    /** Somebody who may have taken the focus can be seen right now. */
+    val lossIsExplainedNow: Boolean
+        get() = focusIsAway && (!quiet || voice.media || inCall)
 
     val phase: Phase
         get() = when {

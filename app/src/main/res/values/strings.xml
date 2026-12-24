@@ -12,6 +12,7 @@
     <string name="state_pausing_carplay">Pausing CarPlay music</string>
     <string name="state_paused_call">Paused for a call or assistant</string>
     <string name="state_paused_directions">Paused for directions</string>
+    <string name="state_needs_tap">Paused. Tap Play to go on</string>
     <string name="state_retrying">No sound from the station. Trying again</string>
     <string name="state_connecting">Connecting</string>
     <string name="state_live">Live</string>
@@ -23,6 +24,7 @@
     <string name="short_pausing_carplay">Pausing CarPlay</string>
     <string name="short_paused_call">Paused for a call</string>
     <string name="short_paused_directions">Paused for directions</string>
+    <string name="short_needs_tap">Tap Play to go on</string>
     <string name="short_retrying">Trying again</string>
     <string name="comes_back">The radio comes back by itself</string>
     <string name="play">Play</string>

@@ -2,6 +2,8 @@
 package app.quranradio.boot
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import android.os.UserManager
@@ -9,7 +11,15 @@ import android.provider.Settings
 import app.quranradio.eventually
 import app.quranradio.radio.RadioService
 import app.quranradio.testContext
+import java.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -65,6 +75,32 @@ class BootReceiverTest {
         users.setUserUnlocked(true)
         send(Intent.ACTION_USER_UNLOCKED)
         assertTheRadioStarts()
+    }
+
+    /** Other apps wait for the end of this broadcast, so a slow disk may hold it for 5 s and no longer. */
+    @Test fun aSlowDiskHoldsTheBroadcastForFiveSecondsAndTheRadioStillStarts() {
+        val slow = CompletableDeferred<Unit>()
+        val busy = List(64) { CoroutineScope(Dispatchers.IO).launch { runBlocking { slow.await() } } } // all its threads
+        var ended = false
+        val end = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                ended = true
+            }
+        }
+        try {
+            context.sendOrderedBroadcast(
+                Intent(Intent.ACTION_BOOT_COMPLETED).setPackage(context.packageName), null, end, null, 0, null, null,
+            )
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(4_999))
+            assertFalse("the work is not done", ended)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
+            eventually { ended }
+            assertNull(startedService())
+        } finally {
+            slow.complete(Unit)
+        }
+        assertTheRadioStarts()
+        runBlocking { busy.joinAll() }
     }
 
     @Test fun nothingTouchesNormalStorageBeforeTheUnlock() {

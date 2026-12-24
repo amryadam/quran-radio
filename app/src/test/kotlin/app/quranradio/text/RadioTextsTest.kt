@@ -53,6 +53,7 @@ class RadioTextsTest {
             Row(held.copy(voice = call), "Paused for a call or assistant", "توقّف مؤقت لمكالمة أو مساعد صوتي", false),
             Row(held.copy(voice = VoiceSnapshot(guidance = true)), "Paused for directions", "توقّف مؤقت لإرشادات الطريق", false),
             Row(wanted.copy(focus = Focus.LOST_FOR_NOW), "Paused for a moment", "توقّف مؤقت", false),
+            Row(wanted.copy(focus = Focus.LOST_FOR_NOW, needsTap = true), "Paused. Tap Play to go on", "توقّف مؤقت. اضغط «تشغيل» للمتابعة", true),
             Row(held.copy(player = PlayerPhase.RETRY_WAIT), "No sound from the station. Trying again", "لا يصل البث. جارٍ المحاولة مرة أخرى", false),
             Row(held.copy(player = PlayerPhase.CONNECTING), "Connecting", "جارٍ الاتصال", false),
             Row(held.copy(player = PlayerPhase.PLAYING), "Live", "مباشر", false),

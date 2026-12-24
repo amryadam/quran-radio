@@ -27,6 +27,7 @@ Posture, stack conventions, the Code Comments Standard, and automated checks for
 - **Main thread:** no disk and no network.
   Blocking work runs on `Dispatchers.IO`, and saved values are loaded once and then answered from memory.
 - **Broadcasts:** a receiver that starts work holds its broadcast with `holdWhile`.
+  `BootReceiver` holds its own, because it may have to wait for the unlock.
 - **Before the unlock:** only `BootReceiver` runs, and it touches no normal storage.
 - **Android 9 comes first:** `minSdk` is 28.
   Guard a newer API with `Build.VERSION.SDK_INT`, or use the AndroidX version of it.
