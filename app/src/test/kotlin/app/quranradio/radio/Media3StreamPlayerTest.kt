@@ -136,7 +136,8 @@ class Media3StreamPlayerTest {
         })
         local.connect(StreamSource.OFFICIAL)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf(Player.DISCONTINUITY_REASON_SEEK), jumps)
+        // Media3 may correct the place a little afterwards, which it reports as another reason.
+        assertEquals(1, jumps.count { it == Player.DISCONTINUITY_REASON_SEEK })
     }
 
     @Test fun holdingAPlayingStreamKeepsItsConnection() {
