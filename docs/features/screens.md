@@ -68,6 +68,10 @@ It keeps the page clear of the car's bars and scales everything in it.
 ## Home
 
 `HomeSizes` decides what there is room for.
+The large button, the picture and the texts beside them start on one line.
+The button and the picture also end on one line, with and without "Stay stopped".
+The picture is as high as the button, and loses its sides when the width is short.
+In the car it is whole.
 The page fits without scrolling from 360 dp in height, at the car's normal text size.
 With larger text it scrolls instead of losing its end.
 

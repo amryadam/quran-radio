@@ -1398,6 +1398,7 @@ The user reports that the car changes between light and dark by itself, also in 
   The scale is never below 1 and never above 2.
   In the car it is 1.37, so the page measures 1288 x 480 dp.
 - The sizes in this document are the drawn ones, before the scale.
+- The large button, the picture and the texts beside them start on one line, and the button and the picture end on one line.
 - The main screen must fit without scrolling from 360 dp in height.
 - **Assumption:** in a window narrower than 600 dp everything stacks and scrolls.
 - Every target is at least 76 dp high and wide.
@@ -1457,7 +1458,7 @@ The schedule stands on a scale like that of an old radio.
 |---|---|
 | 1 | The lines of the description |
 | 2 | The Gregorian date, then the Hijri date |
-| 3 | The picture gets smaller, and goes below 160 dp in width |
+| 3 | The picture loses its sides but not its height, and goes below 160 dp in width |
 | Below 440 dp in height | Smaller gaps, one line of titles on the dial, and "Stay stopped" beside Play |
 | Never | The large button, the state, the title and the needle |
 

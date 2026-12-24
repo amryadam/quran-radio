@@ -177,7 +177,9 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun picture(address: String?, model: HomeViewModel): ImageBitmap? {
         var picture by remember(address) { mutableStateOf<ImageBitmap?>(null) }
-        val (width, height) = with(LocalDensity.current) { 320.dp.roundToPx() to 180.dp.roundToPx() }
+        val (width, height) = with(LocalDensity.current) {
+            HomeSizes.FULL_PICTURE.dp.roundToPx() to HomeSizes.FULL_BODY.dp.roundToPx()
+        }
         val lifecycle = LocalLifecycleOwner.current
         LaunchedEffect(address) {
             if (address == null) return@LaunchedEffect
