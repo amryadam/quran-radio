@@ -1,4 +1,5 @@
-The radio is back one second after CarPlay music, because it keeps loading during the pause.
+The radio is back half a second after CarPlay music, live, because it keeps loading during the pause.
+It also comes back after an app on the phone, such as a video, has used the sound.
 The app opens when the car starts.
 The button, the picture and the texts stand on one line.
 Prayer times also work without GPS, from the approximate place of the internet connection.
