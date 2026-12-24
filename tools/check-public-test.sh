@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
+# shellcheck disable=SC2086,SC2116
 # Tries tools/check-public.sh on throwaway repositories. Every example is put together here, so that this file
 # holds nothing that the check would find.
 set -eu

@@ -39,7 +39,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
         // A car clock earlier than this day is not set yet.
         buildConfigField("long", "BUILD_EPOCH_DAY", "${LocalDate.now().toEpochDay()}L")
         buildConfigField("String", "UPDATE_REPOSITORY", "\"\"") // a debug build has another key, so nothing could update it
