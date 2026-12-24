@@ -154,6 +154,43 @@ class ScheduleRepositoryTest {
         assertEquals(4, asked.size)
     }
 
+    @Test fun aDayIsAskedForAgainWhenItBecomesToday() = runTest {
+        threeProgrammes()
+        answers["2026-12-25"] = empty
+        answers["2026-12-26"] = empty
+        val repository = repository()
+        val before = Instant.parse("2026-12-24T22:55:00Z") // 00:55 in Cairo
+        repository.refreshIfDue(before)
+        val dayChange = Instant.parse("2026-12-24T23:00:00Z")
+        assertEquals(dayChange, repository.nextCheck(before))
+        online = false
+        repository.refreshIfDue(dayChange)
+        assertEquals("it can be asked at any moment", dayChange.plus(Duration.ofMinutes(1)), repository.nextCheck(dayChange))
+        online = true
+        asked.clear()
+        repository.refreshIfDue(dayChange)
+        assertEquals(listOf("2026-12-25", "2026-12-26"), asked)
+        assertEquals(ScheduleStatus.NOT_PUBLISHED, repository.status.value)
+        assertEquals("then again after an hour", dayChange.plus(Duration.ofMinutes(60)), repository.nextCheck(dayChange))
+    }
+
+    @Test fun eachDayKeepsItsOwnResultWhileItIsAskedForAgain() = runTest {
+        threeProgrammes()
+        answers["2026-12-25"] = empty
+        val seen = mutableListOf<ScheduleStatus>()
+        lateinit var repository: StoredScheduleRepository
+        repository = StoredScheduleRepository(
+            folder, { date ->
+                seen += repository.status.value
+                answers["$date"] ?: throw IOException("no answer")
+            }, { online }, FakeLog(), UnconfinedTestDispatcher(),
+        )
+        repository.refreshIfDue(Instant.parse("2026-12-24T22:55:00Z"))
+        seen.clear()
+        repository.refreshIfDue(Instant.parse("2026-12-24T23:00:00Z"))
+        assertEquals(ScheduleStatus.NOT_PUBLISHED, seen.first())
+    }
+
     @Test fun withoutInternetNothingIsAskedAndTheStatusSaysSo() = runTest {
         online = false
         val repository = repository()
@@ -182,6 +219,28 @@ class ScheduleRepositoryTest {
             listOf("2026-12-23.json", "2026-12-24.json", "2026-12-25.json"),
             folder.list()!!.sorted(),
         )
+    }
+
+    /** Cairo's clock shows 23:00 to 24:00 twice on 29 October 2026. */
+    @Test fun inTheHourThatComesTwiceNoProgrammeComesBack() = runTest {
+        answers["2026-10-29"] = list(
+            "2026-10-29",
+            Triple("10:30 PM", "11:14 PM", "أ"),
+            Triple("11:15 PM", "11:44 PM", "ب"),
+            Triple("11:45 PM", "12:09 AM", "ج"),
+            Triple("12:10 AM", "12:59 AM", "د"),
+        )
+        val repository = repository()
+        repository.refreshIfDue(Instant.parse("2026-10-29T20:00:00Z"))
+        fun titles(at: String) = repository.at(Instant.parse(at)).let { it.now?.title to it.next?.title }
+        assertEquals("ب" to "ج", titles("2026-10-29T20:20:00Z"))
+        assertEquals("ج" to "د", titles("2026-10-29T20:50:00Z"))
+        assertEquals("23:20 again", "ج" to "د", titles("2026-10-29T21:20:00Z"))
+        assertEquals("ج" to "د", titles("2026-10-29T22:05:00Z"))
+        assertEquals("د" to null, titles("2026-10-29T22:10:00Z"))
+        fun dial(from: String, to: String) = repository.between(Instant.parse(from), Instant.parse(to)).map { it.title }
+        assertEquals(listOf("ب", "ج", "د"), dial("2026-10-29T20:40:00Z", "2026-10-29T22:20:00Z"))
+        assertEquals(listOf("ج"), dial("2026-10-29T20:50:00Z", "2026-10-29T21:30:00Z"))
     }
 
     private fun StoredScheduleRepository.titlesBetween(from: String, to: String): List<String> {

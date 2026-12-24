@@ -84,6 +84,27 @@ class CarPositionTest {
         assertEquals(now, car.position.value?.at)
     }
 
+    @Test fun aPositionFromTheFutureCountsAsOld() {
+        allow()
+        gpsOn()
+        last(now.plus(Duration.ofDays(400)))
+        position().readLast()
+        last(now.minus(Duration.ofHours(25)))
+        val car = position()
+        car.refreshIfOld()
+        assertEquals(now.minus(Duration.ofHours(25)), car.position.value?.at)
+        assertTrue(car.searching.value)
+    }
+
+    @Test fun aPositionFromTheFutureAsksTheGps() {
+        allow()
+        gpsOn()
+        last(now.plus(Duration.ofDays(400)))
+        val car = position()
+        car.refreshIfOld()
+        assertTrue(car.searching.value)
+    }
+
     @Test fun theSearchEndsAfterSixtySeconds() {
         allow()
         gpsOn()

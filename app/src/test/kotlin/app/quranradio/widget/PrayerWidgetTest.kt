@@ -28,6 +28,7 @@ import app.quranradio.ui.MainActivity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,6 +37,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -127,6 +129,21 @@ class PrayerWidgetTest {
         assertEquals(View.VISIBLE, draw(model(), 440, 193).findViewById<View>(R.id.widget_five).visibility)
     }
 
+    /** The title gives way to the five times, but not below 24 sp. */
+    @Test fun largerLettersMakeTheTitleSmallerAndThenTheFiveTimesGo() {
+        fun drawn(scale: Float, width: Int, height: Int): Pair<Float, Boolean> {
+            RuntimeEnvironment.setFontScale(scale)
+            val view = draw(model(AppLanguage.ARABIC), width, height)
+            val letters = view.findViewById<TextView>(R.id.widget_prayer).textSize / context.resources.displayMetrics.density / scale
+            return letters.roundToInt().toFloat() to (view.findViewById<View>(R.id.widget_five).visibility == View.VISIBLE)
+        }
+        assertEquals(32f to true, drawn(1f, 440, 193))
+        assertEquals(24f to true, drawn(1.15f, 440, 193))
+        assertEquals(24f to false, drawn(1.3f, 440, 193))
+        assertEquals(20f to false, drawn(1.3f, 250, 110))
+        assertEquals(32f to true, drawn(1.3f, 600, 260))
+    }
+
     @Test fun withLittleRoomTheYearGoesFirstAndThenTheDate() {
         fun dates(hijri: String, height: Int) = draw(model(AppLanguage.ARABIC).copy(title = "المغرب  5:45 م", hijri = hijri), 400, height)
             .let { it.line(R.id.widget_hijri) to it.line(R.id.widget_hijri_below) }
@@ -162,6 +179,15 @@ class PrayerWidgetTest {
         publisher.redraw()
         assertEquals("midnight in Riyadh", Instant.parse("2026-12-24T21:00:00Z"), plannedAt())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverState())
+    }
+
+    @Test fun theAlarmIsNeverInThePast() {
+        clocks.zone = "America/Los_Angeles"
+        clocks.now = "2026-12-25T04:00:00Z" // every prayer of the car's day is over in Makkah
+        place()
+        publisher.redraw()
+        assertEquals("midnight in Los Angeles", Instant.parse("2026-12-25T08:00:00Z"), plannedAt())
+        assertEquals("Dhuhr, on the 25th in Makkah", 1, model().marked)
     }
 
     @Test fun withoutSuchAWidgetThereIsNoAlarmAndNobodyListens() {

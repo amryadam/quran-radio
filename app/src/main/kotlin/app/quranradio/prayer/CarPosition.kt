@@ -42,6 +42,9 @@ class CarPosition(
     val position: StateFlow<Position?> = kept
     val searching: StateFlow<Boolean> = looking
 
+    /** When the kept position was taken. One from the future counts as old, or it would block every newer one. */
+    private val keptAt get() = kept.value?.at?.takeIf { it <= now() }
+
     // Android 9 calls every method of this interface, so all of them must exist.
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
@@ -63,13 +66,13 @@ class CarPosition(
     fun readLast() {
         if (!allowed()) return
         val last = gps { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } ?: return
-        if (last.time > (kept.value?.at?.toEpochMilli() ?: 0)) keep(last)
+        if (last.time > (keptAt?.toEpochMilli() ?: 0)) keep(last)
     }
 
     /** Asks the GPS for one new position when the kept one is older than a day. Only while the screen is open. */
     fun refreshIfOld() {
         readLast()
-        val at = kept.value?.at
+        val at = keptAt
         if (at != null && Duration.between(at, now()) < MAX_AGE) return
         if (!allowed() || looking.value) return
         gps {

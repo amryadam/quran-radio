@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.quranradio.ui
 
+import android.Manifest
+import android.app.Activity
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_DENIED
 import android.net.ConnectivityManager
+import android.provider.Settings
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -23,6 +29,7 @@ import java.io.File
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -32,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 /** The real app without a network. */
 @OptIn(ExperimentalTestApi::class)
@@ -78,6 +86,37 @@ class MainActivityTest {
             compose.waitUntilAtLeastOneExists(hasTestTag("picture"), 10_000)
             compose.onNodeWithText("Today").performClick()
             compose.onNodeWithTag("picture").assertDoesNotExist()
+            scenario.onActivity { it.finish() }
+        }
+    }
+
+    /** Taps the button and answers Android's question with no. Gives what the app opened then. */
+    private fun refuse(scenario: ActivityScenario<MainActivity>, mayAskAgain: Boolean, hasPage: Boolean = true): Intent? {
+        val application = shadowOf(context as Application)
+        compose.onNodeWithText("Show prayer times").performClick()
+        scenario.onActivity {
+            val question = shadowOf(it).lastRequestedPermission
+            val asked = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            asked.forEach { name -> shadowOf(context.packageManager).setShouldShowRequestPermissionRationale(name, mayAskAgain) }
+            application.checkActivities(!hasPage) // then a missing page throws, as in a car
+            while (application.nextStartedActivity != null) Unit
+            ReflectionHelpers.setField(Activity::class.java, it, "mHasCurrentPermissionsRequest", false) // as Android does
+            it.onRequestPermissionsResult(question.requestCode, asked, intArrayOf(PERMISSION_DENIED, PERMISSION_DENIED))
+        }
+        compose.waitForIdle()
+        return application.nextStartedActivity
+    }
+
+    @Test fun afterDontAskAgainTheButtonOpensThePageOfTheApp() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertNull("no", refuse(scenario, mayAskAgain = true))
+            assertNull("don't ask again", refuse(scenario, mayAskAgain = false))
+            val page = refuse(scenario, mayAskAgain = false)
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, page?.action)
+            assertEquals("package:${context.packageName}", page?.dataString)
+            assertNull(refuse(scenario, mayAskAgain = false, hasPage = false))
+            onMain { assertTrue("no page for the settings" in context.graph.log.read()) }
+            compose.onNodeWithText("Show prayer times").assertIsDisplayed()
             scenario.onActivity { it.finish() }
         }
     }

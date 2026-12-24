@@ -28,6 +28,7 @@ The zone data of a car can be too old to know Egypt's summer time.
 | The end of the last Thursday of October | UTC+2 |
 
 - A time that comes twice in October means the first one.
+  In the second of the two hours the programme that runs over midnight is therefore still on, and no programme comes back.
 - A time that is skipped in April moves one hour forward.
 - A list day runs from 01:00 to 00:59 on the next day, in Cairo.
   At 00:30 the list of the day before is still the current one.
@@ -56,6 +57,8 @@ The schedule is looked after only while the radio is wanted or the app is open.
   Tomorrow's list is therefore loaded again when it becomes today's.
 - After a failure the next try comes after 1, 5, 15 and then every 60 minutes.
 - A day that is not published is asked for again after 60 minutes.
+- A new list day ends every wait, so at 01:00 in Cairo both lists are asked for at once.
+- The result of the last try is kept for each date, and it is said while the date is asked for again.
 - While the radio waits for internet, the saved lists are read once.
 - Yesterday's list stays for the dial, and older ones are deleted.
 - A list is written to a second file and then renamed, so a half-written list is never read.

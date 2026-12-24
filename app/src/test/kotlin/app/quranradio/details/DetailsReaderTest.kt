@@ -8,6 +8,7 @@ import app.quranradio.schedule.NowAndNext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -24,9 +25,10 @@ class DetailsReaderTest {
     private val clocks = FakeClocks()
     private val schedule = FakeSchedule()
     private var position: Position? = Position(21.42, 39.83, Instant.EPOCH)
-    private val reader = DetailsReader(
-        clocks.clocks, schedule, { position }, { PrayerMethod.AUTOMATIC }, LocalDate.parse("2026-12-24"),
-    )
+    private var buildDay = LocalDate.parse("2026-12-24")
+    private val reader by lazy {
+        DetailsReader(clocks.clocks, schedule, { position }, { PrayerMethod.AUTOMATIC }, buildDay)
+    }
 
     @Test fun nextPrayerSkipsSunriseAndGoesOnToTomorrowsFajr() {
         val day = reader.read().prayers!!
@@ -40,6 +42,59 @@ class DetailsReaderTest {
         assertEquals(Prayer.ISHA, nextAt(day.maghrib))
         assertEquals(Prayer.FAJR, nextAt(day.isha))
         assertEquals(LocalDate.parse("2026-12-25"), reader.read().nextPrayer!!.at.atZone(clocks.clocks.zone()).toLocalDate())
+    }
+
+    @Test fun ishaAfterMidnightIsStillTheNextPrayer() {
+        buildDay = LocalDate.parse("2026-06-01")
+        position = Position(43.37, -8.40, Instant.EPOCH) // A Coruña
+        clocks.zone = "Europe/Madrid"
+        clocks.now = "2026-06-21T22:05:00Z" // 00:05 on the next day
+        val details = reader.read()
+        assertEquals(Prayer.ISHA, details.nextPrayer!!.prayer)
+        assertEquals(details.nextPrayer, details.prayers!!.five.last())
+        clocks.now = details.nextPrayer!!.at.toString()
+        assertEquals(Prayer.FAJR, reader.read().nextPrayer!!.prayer)
+        assertEquals(LocalDate.parse("2026-06-22"), reader.read().prayers!!.date)
+    }
+
+    @Test fun aCarZoneFarFromThePlaceStillHasANextPrayer() {
+        schedule.answer = NowAndNext(null, null)
+        clocks.zone = "America/Los_Angeles"
+        clocks.now = "2026-12-25T04:00:00Z" // still the 24th for the car, and 07:00 on the 25th in Makkah
+        val details = reader.read()
+        assertEquals("the car's midnight", Instant.parse("2026-12-25T08:00:00Z"), reader.nextChange(details))
+        assertEquals(Prayer.DHUHR, details.nextPrayer!!.prayer)
+    }
+
+    /** The five times hold the next prayer, or all of them are over and it is the next day's Fajr. */
+    @Test fun theFiveTimesAndTheNextPrayerAlwaysAgree() {
+        schedule.answer = NowAndNext(null, null)
+        val places = listOf(Position(21.42, 39.83, Instant.EPOCH), Position(1.87, -157.4, Instant.EPOCH), Position(-18.1, 178.4, Instant.EPOCH))
+        for (zone in listOf("Asia/Riyadh", "America/Los_Angeles", "Etc/GMT+12", "Pacific/Kiritimati")) for (place in places) {
+            clocks.zone = zone
+            position = place
+            for (hour in 0L..71L) {
+                val now = Instant.parse("2026-12-25T12:30:00Z").plusSeconds(hour * 3_600)
+                clocks.now = "$now"
+                val what = "$zone $place $now"
+                val details = reader.read()
+                val next = details.nextPrayer!!
+                val five = details.prayers!!.five
+                assertTrue(what, next.at > now && next.at < now.plusSeconds(16 * 3_600))
+                assertTrue(what, next in five || (next.prayer == Prayer.FAJR && five.all { it.at <= now }))
+                assertTrue(what, reader.nextChange(details) > now)
+            }
+        }
+    }
+
+    @Test fun aChangeThatIsOverIsNeverTheNextOne() {
+        val details = reader.read()
+        val old = details.copy(programme = NowAndNext(null, null), nextPrayer = NextPrayer(Prayer.FAJR, details.now))
+        assertEquals("midnight", Instant.parse("2026-12-24T21:00:00Z"), old.nextPrayerChange)
+        assertEquals("midnight", Instant.parse("2026-12-24T21:00:00Z"), reader.nextChange(old))
+        // This clock went from 00:01 back to 23:01, so at the second 23:30 midnight is over as well.
+        val twice = old.copy(now = Instant.parse("2006-10-29T03:00:00Z"), zone = ZoneId.of("America/St_Johns"))
+        assertTrue(reader.nextChange(twice) > twice.now)
     }
 
     @Test fun withoutAPositionThereAreNoTimes() {

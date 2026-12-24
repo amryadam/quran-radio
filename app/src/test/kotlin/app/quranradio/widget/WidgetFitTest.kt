@@ -33,6 +33,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSettings
@@ -116,18 +117,31 @@ class WidgetFitTest {
         return view
     }
 
+    /** The text sizes that Android 9 offers, each with both clocks. */
+    private fun inEachTextSize(work: (String) -> Unit) {
+        for (scale in listOf(0.85f, 1f, 1.15f, 1.3f)) for (twentyFour in listOf(false, true)) {
+            RuntimeEnvironment.setFontScale(scale)
+            ShadowSettings.set24HourTimeFormat(twentyFour)
+            work("$scale ${if (twentyFour) 24 else 12} h")
+        }
+    }
+
     private fun assertNoFaults() = assertEquals("", faults.distinct().joinToString("\n"))
 
     @Test fun everyStateIsHere() = assertEquals(Phase.entries.toSet(), states.map { it.phase }.toSet())
 
-    private fun radioWidgets(work: (WidgetModel, String) -> Unit) = languages.forEach { language ->
-        states.forEach { work(widgetModel(it, reader.read(), texts(language), Appearance.SAME_AS_CAR), "$language ${it.phase}") }
+    private fun radioWidgets(work: (WidgetModel, String) -> Unit) = inEachTextSize { size ->
+        languages.forEach { language ->
+            states.forEach { work(widgetModel(it, reader.read(), texts(language), Appearance.SAME_AS_CAR), "$size $language ${it.phase}") }
+        }
     }
 
     @Test fun theSmallRadioWidget() {
         radioWidgets { model, what ->
             for (width in listOf(110, 150, 249, 250, 253, 300, 440)) for (height in listOf(40, 41, 42, 50, 89, 90, 100, 120, 193)) {
-                check(publisher.compact(model, width, height), width, height, what)
+                val view = check(publisher.compact(model, width, height), width, height, what)
+                val words = view.visible().any { it.id == R.id.widget_live || it.id == R.id.widget_state }
+                assertEquals("$what in $width x $height says its state", width >= 250 && height >= 90, words)
             }
         }
         assertNoFaults()
@@ -141,21 +155,21 @@ class WidgetFitTest {
                 next = short.next?.let { "1:30 PM  \u2067جولة طويلة في كتاب من كتب التراث العربي\u2069" },
             )
             for (width in listOf(250, 300, 399, 400, 440, 600)) for (height in listOf(110, 129, 130, 169, 170, 193, 194, 195, 250)) {
-                check(publisher.wide(model, height, width), width, height, what)
+                val view = check(publisher.wide(model, height, width), width, height, what)
+                assertTrue("$what in $width x $height says no state", view.visible().any { it.id == R.id.widget_live || it.id == R.id.widget_state })
             }
         }
         assertNoFaults()
     }
 
     @Test fun thePrayerWidgetInAllTwelveMonths() {
-        listOf(false, true).forEach { twentyFour ->
-            ShadowSettings.set24HourTimeFormat(twentyFour)
+        inEachTextSize { size ->
             languages.forEach { language ->
                 val texts = texts(language)
                 val model = prayerModel(reader.read(), texts, Appearance.SAME_AS_CAR)
                 texts.context.resources.getStringArray(R.array.hijri_months).forEach { month ->
-                    for (width in listOf(250, 399, 400, 440, 600)) for (height in listOf(110, 170, 175, 176, 193, 220, 260)) {
-                        check(publisher.prayers(model.copy(hijri = "15 $month 1448"), width, height), width, height, "$language $month")
+                    for (width in listOf(250, 399, 400, 440, 600)) for (height in listOf(110, 122, 130, 150, 170, 175, 176, 193, 220, 260)) {
+                        check(publisher.prayers(model.copy(hijri = "15 $month 1448"), width, height), width, height, "$size $language $month")
                     }
                 }
             }
@@ -165,12 +179,14 @@ class WidgetFitTest {
 
     @Test fun thePrayerWidgetWithoutAPosition() {
         position = null
-        languages.forEach { language ->
-            val model = prayerModel(reader.read(), texts(language), Appearance.SAME_AS_CAR).copy(hijri = "15 Jumada al-Akhirah 1448")
-            for (width in listOf(250, 400, 440)) for (height in listOf(110, 170, 193)) {
-                val view = check(publisher.prayers(model, width, height), width, height, "$language")
-                val date = view.visible().filter { it.id == R.id.widget_hijri || it.id == R.id.widget_hijri_below }
-                if (height == 110) assertTrue(date.isEmpty())
+        inEachTextSize { size ->
+            languages.forEach { language ->
+                val model = prayerModel(reader.read(), texts(language), Appearance.SAME_AS_CAR).copy(hijri = "15 Jumada al-Akhirah 1448")
+                for (width in listOf(250, 400, 440)) for (height in listOf(110, 170, 193)) {
+                    val view = check(publisher.prayers(model, width, height), width, height, "$size $language")
+                    val date = view.visible().filter { it.id == R.id.widget_hijri || it.id == R.id.widget_hijri_below }
+                    if (height == 110) assertTrue(date.isEmpty())
+                }
             }
         }
         assertNoFaults()

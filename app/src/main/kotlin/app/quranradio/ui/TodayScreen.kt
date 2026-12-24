@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,7 +38,8 @@ fun TodayScreen(model: TodayModel, back: () -> Unit) = BoxWithConstraints(Modifi
     val wide = maxWidth >= 1_000.dp
     var open by remember { mutableStateOf<Int?>(null) }
     val nowRow = model.rows.indexOfFirst { it.isNow }.coerceAtLeast(0)
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = nowRow)
+    // The rows can arrive after the page has opened. Then the list starts again, at now.
+    val list = key(model.rows.isEmpty()) { rememberLazyListState(initialFirstVisibleItemIndex = nowRow) }
     Column(
         Modifier.fillMaxSize().padding(start = 29.dp, top = 13.dp, end = 29.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
