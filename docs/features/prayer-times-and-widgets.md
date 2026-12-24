@@ -35,6 +35,10 @@ They share one document because the prayer widget is the reason for the only ala
 - Asr follows the standard rule (`Madhab.SHAFI`).
 - The next prayer is one of five, because sunrise is no prayer.
   After Isha it is tomorrow's Fajr.
+- It is looked for from yesterday to the day after tomorrow, by the car's date.
+  Isha can come after midnight, and the car's zone can be far from the place.
+- The times shown are those of the day that holds the next prayer.
+  Only after the last prayer of the car's day do its times stay until midnight, with none of them marked.
 - Where the sun does not rise or set on a day, there are no times.
 
 ## Position
@@ -93,6 +97,7 @@ A line also needs its full height, so it can go earlier.
 The prayer widget must be right while the app does not run.
 
 - `PrayerAlarm` sets one alarm at the next prayer or at local midnight, whichever comes first.
+  That moment is never in the past.
   It is exact, unless a newer Android refuses that.
   Drawing the widget then sets the next one.
 - The kind is `AlarmManager.RTC`.

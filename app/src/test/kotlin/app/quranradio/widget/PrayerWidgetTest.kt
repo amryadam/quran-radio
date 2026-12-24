@@ -164,6 +164,15 @@ class PrayerWidgetTest {
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverState())
     }
 
+    @Test fun theAlarmIsNeverInThePast() {
+        clocks.zone = "America/Los_Angeles"
+        clocks.now = "2026-12-25T04:00:00Z" // every prayer of the car's day is over in Makkah
+        place()
+        publisher.redraw()
+        assertEquals("midnight in Los Angeles", Instant.parse("2026-12-25T08:00:00Z"), plannedAt())
+        assertEquals("Dhuhr, on the 25th in Makkah", 1, model().marked)
+    }
+
     @Test fun withoutSuchAWidgetThereIsNoAlarmAndNobodyListens() {
         PrayerAlarm(context).plan(Instant.parse("2026-12-24T12:00:00Z"))
         assertEquals(1, alarms.scheduledAlarms.size)

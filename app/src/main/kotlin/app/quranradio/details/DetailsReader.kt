@@ -39,17 +39,20 @@ data class Details(
     val nearby: List<Programme>,       // for the dial
     val list: ProgrammeDay?,
     val scheduleStatus: ScheduleStatus,
-    val prayers: PrayerDay?,
+    val prayers: PrayerDay?,           // holds the next prayer, unless that is the next day's Fajr
     val nextPrayer: NextPrayer?,
     val prayerMethod: PrayerMethod,    // never AUTOMATIC
 ) {
-    /** The next prayer or local midnight, whichever is first. */
+    /** The next prayer or local midnight, whichever is first. Always later than now. */
     val nextPrayerChange: Instant
         get() {
             val midnight = now.atZone(zone).toLocalDate().plusDays(1).atTime(LocalTime.MIDNIGHT).atZone(zone).toInstant()
-            return listOfNotNull(nextPrayer?.at, midnight).min()
+            return listOfNotNull(nextPrayer?.at, midnight).filter { it > now }.minOrNull() ?: now.plus(LOOK_AGAIN)
         }
 }
+
+/** For a zone whose clock went back over midnight, so that even midnight is over. */
+private val LOOK_AGAIN: Duration = Duration.ofHours(1)
 
 /** The five prayers of the day in order, without sunrise. */
 val PrayerDay.five: List<NextPrayer>
@@ -76,7 +79,7 @@ class DetailsReader(
         val zone = clocks.zone()
         val date = now.atZone(zone).toLocalDate()
         val clockSet = date >= buildDay
-        val prayers = if (clockSet) prayerDay(date, zone) else null
+        val (prayers, nextPrayer) = if (clockSet) prayers(date, now, zone) else null to null
         return Details(
             now = now,
             zone = zone,
@@ -88,7 +91,7 @@ class DetailsReader(
             list = schedule.today.value?.takeIf { clockSet && it.listDate == CairoTime.listDate(now) },
             scheduleStatus = schedule.status.value,
             prayers = prayers,
-            nextPrayer = prayers?.let { nextPrayer(it, now, zone) },
+            nextPrayer = nextPrayer,
             prayerMethod = method().resolve(zone),
         )
     }
@@ -110,9 +113,20 @@ class DetailsReader(
         }
     }
 
-    private fun nextPrayer(day: PrayerDay, now: Instant, zone: ZoneId): NextPrayer? =
-        day.five.firstOrNull { it.at > now }
-            ?: prayerDay(day.date.plusDays(1), zone)?.let { NextPrayer(Prayer.FAJR, it.fajr) }
+    /**
+     * The next prayer and the day to show with it. The car's zone can be far from the place, and Isha can come
+     * after midnight, so the next prayer is looked for on the days around the car's date.
+     */
+    private fun prayers(date: LocalDate, now: Instant, zone: ZoneId): Pair<PrayerDay?, NextPrayer?> {
+        val today = prayerDay(date, zone) ?: return null to null
+        val days = listOfNotNull(
+            prayerDay(date.minusDays(1), zone), today, prayerDay(date.plusDays(1), zone), prayerDay(date.plusDays(2), zone),
+        )
+        val next = days.flatMap { it.five }.filter { it.at > now }.minByOrNull { it.at }
+        val its = days.firstOrNull { next in it.five } ?: today
+        // After Isha the day stays until midnight, although the next prayer is tomorrow's Fajr.
+        return (if (next?.prayer == Prayer.FAJR && its.date > date) today else its) to next
+    }
 
     private fun prayerDay(date: LocalDate, zone: ZoneId): PrayerDay? {
         val here = position() ?: return null
