@@ -20,6 +20,7 @@ This plan says how to build it and does not repeat its reasons.
 - [File map](#file-map)
 - [What was checked while writing](#what-was-checked-while-writing)
 - [State on 24 December 2026](#state-on-24-december-2026)
+  - [Changes after the first drive](#changes-after-the-first-drive)
 - [Phase 1: project and decision core](#phase-1-project-and-decision-core)
   - [Task 1: Project](#task-1-project)
   - [Task 2: State and phases](#task-2-state-and-phases)
@@ -395,6 +396,16 @@ In Task 16 only the build and the signature check were tried.
 
 Three reviews at the end found faults in this plan's code, and they are corrected in the repository.
 Where the code here differs from the files of the repository, the files count.
+
+### Changes after the first drive
+
+The user tried version 0.1.0 in the car and asked for these changes.
+They belong to version 0.2.0, and the spec already says the new rules.
+
+| What the user saw or asked | Cause | Change |
+|---|---|---|
+| The radio came back 13 s after a CarPlay song | 5 s of waiting, 5 s more because DiPlay's silent track counted as music, 3 s for a new connection | It waits 2 s, believes DiPlay's session, and keeps the stream loaded: `RadioAction.Hold` |
+| The screen should open when the car starts | The first decision was a start in the background | `BootStart` also opens the main screen |
 
 ## Phase 1: project and decision core
 
@@ -7965,7 +7976,8 @@ This is enough to try every open question in the car before any interface is bui
 ### Task 14: Boot rules
 
 The decision only.
-It starts the radio and never a screen: the car's own screen or CarPlay stays in front.
+It starts the radio.
+Since version 0.2.0 it also opens the main screen, see [Changes after the first drive](#changes-after-the-first-drive).
 The receiver follows in Task 15.
 
 **Files:**
@@ -22097,10 +22109,10 @@ Then read the event log for the same 10 minutes.
 Do not build a reaction on a guess.
 Note everything that changes when the car is switched off: the network, the screen, the audio mode, the session of CarPlay.
 
-- [ ] **Step 13: Check 18, the screen stays closed**
+- [ ] **Step 13: Check 18, the screen comes to the front**
 
 Turn the car off and on with "Start with the car" switched on.
-The radio starts, and the car's own screen or CarPlay stays in front.
+The radio starts, and at the latest 12 s later its main screen is in front.
 
 - [ ] **Step 14: Check 14, a long drive**
 
@@ -22120,7 +22132,7 @@ Write all results into `docs/car-checks.md`.
 | 5 | Find what `dumpsys audio` reports during the call, and add that usage to `AndroidVoiceWatch.read` with a test in `VoiceWatchTest`. |
 | 5, the radio plays over a phone that rings longer than 30 s | Tell the user. If the log shows mode 1 while it rings, let that mode count as a call during directions too, with a test. If the mode stays 0, a ringtone cannot be told from directions: the choice is then a longer `GUIDANCE_LIMIT_MS`. |
 | 6 | Nothing. The driver sees the message, and the second tap wins. |
-| 7, it returns between songs | Raise `QUIET_MS` in `RadioMachine.kt`, and the times in `YieldTest`. |
+| 7, it returns between songs | Raise `COME_BACK_MS` in `RadioMachine.kt`, and the times in `YieldTest`. |
 | 7, `music true` without any sound | Tell the user. The radio then needs a tap after CarPlay music. A rule for silent sound is written only from what the log shows. |
 | 7, it plays over the car's FM radio | Nothing in the code can hear it. Stop the radio before switching to FM. |
 | 7, it returns during a call | Switch "Resume after CarPlay music" off in the car, then add a rule as for check 5. |
