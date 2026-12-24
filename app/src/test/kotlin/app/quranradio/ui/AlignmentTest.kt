@@ -35,7 +35,7 @@ private const val DRAWN = "w1200dp-h480dp-land-mdpi"
 private const val TABLET = "w1280dp-h800dp-land-mdpi"
 private const val PHONE = "w400dp-h800dp-port-mdpi"
 
-/** Edges that belong together stand on one line. At mdpi a pixel is a dp before the scale. */
+/** Edges that belong together stand on one line. At mdpi a pixel is a dp. */
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font sizes
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class, qualifiers = CAR)
@@ -45,7 +45,6 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
     private val texts by lazy { RadioTexts.of(testContext(), language, ZoneId.of("Asia/Riyadh")) }
     private val picture by lazy { Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888).asImageBitmap() }
     private val screen get() = RuntimeEnvironment.getApplication().resources.configuration
-    private val scale by lazy { pageScale(screen.screenWidthDp.toFloat(), screen.screenHeightDp.toFloat()) }
 
     private fun show(page: @Composable () -> Unit) {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -84,10 +83,10 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
         same("top of the prayer", large.top, text(R.string.next_prayer).top)
         if (stay) same("sides of the buttons", large.start, last.start)
 
-        val side = HomeSizes.SIDE * scale
+        val side = HomeSizes.SIDE
         same("start of the button", side, large.start)
         same("start of the last line", side, text(R.string.next).start)
-        same("start of the header", side + 36 * scale, bounds(hasText(fullHome.state)).start) // after the dot
+        same("start of the header", side + 36, bounds(hasText(fullHome.state)).start) // after the dot
         same("end of the header", side, button(R.string.settings).end)
         same("end of the prayer", side, bounds(hasText(fullHome.nextPrayer!!.value)).end)
         same("end of the last line", side, bounds(hasText(fullHome.sourceNote!!)).end)
@@ -97,15 +96,23 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
     @Test @Config(qualifiers = DRAWN) fun oneBandAsDrawn() = theMiddleRowIsOneBand()
     @Test @Config(qualifiers = TABLET) fun oneBandOnATablet() = theMiddleRowIsOneBand()
 
-    @Test fun nothingIsLeftEmptyInTheCar() {
+    @Test fun theBandStandsInTheMiddleInTheCar() {
         assumeTrue(fontScale == 1f)
         showHome()
         val picture = bounds(hasTestTag("picture"))
-        val most = 16 * scale
-        assertTrue("above", picture.top - button(R.string.settings).bottom in 0f..most)
-        assertTrue("below", dial().top - picture.bottom in 0f..most)
+        val above = picture.top - button(R.string.settings).bottom
+        same("the same space above and below", above, dial().top - picture.bottom)
+        same("the height of the band", HomeSizes.FULL_BODY, picture.height)
         val end = screen.screenHeightDp - bounds(hasText(fullHome.sourceNote!!)).bottom
-        assertTrue("at the end: $end", end in 0f..most)
+        assertTrue("at the end: $end", end in 0f..16f)
+    }
+
+    /** The driver found larger ones too large. */
+    @Test fun theButtonsKeepTheirSizeInTheCar() {
+        assumeTrue(fontScale == 1f)
+        showHome()
+        same("height", 76f, button(R.string.settings).height)
+        same("width", HomeSizes.BUTTON, button(if (stay) R.string.play else R.string.stop).width)
     }
 
     @Test fun theLongestTextsStayInTheirPlaceInTheCar() {
@@ -133,22 +140,22 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
             same("end", 29f, it.end)
         }
         rows.zip(rows.drop(1)).forEach { (above, below) -> same("between", 16f, below.top - above.bottom) }
-        same("not scaled", 120f, large.height)
+        same("height", 120f, large.height)
         same("start of the programme", 29f, text(R.string.scheduled_now).start)
         same("start of the header", 29f, button(R.string.today).start)
     }
 
-    /** Every target of a page is at least 76 dp in the size it is drawn, and all of them share the two edges. */
+    /** Every target of a page is at least 76 dp, and all of them share the two edges. */
     private fun theTargetsAreLargeAndAligned(edges: Boolean) {
         val targets = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot to it.size }
         val whole = targets.filter { (seen, size) -> seen.height >= size.height - 1 }.map { it.first }
         assertTrue(whole.size >= 3)
         whole.forEach {
-            assertTrue("$it", it.width >= 76 * scale - 1 && it.height >= 76 * scale - 1)
+            assertTrue("$it", it.width >= 75 && it.height >= 75)
             assertTrue("$it", it.left >= 0 && it.right <= screen.screenWidthDp)
         }
-        same("start", HomeSizes.SIDE * scale, whole.minOf { it.start })
-        if (edges) same("end", HomeSizes.SIDE * scale, whole.minOf { it.end })
+        same("start", HomeSizes.SIDE, whole.minOf { it.start })
+        if (edges) same("end", HomeSizes.SIDE, whole.minOf { it.end })
     }
 
     @Test fun theTargetsOfTheMainScreen() {
@@ -160,7 +167,7 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
         assumeTrue(!stay)
         show { TodayScreen(fullToday) {} }
         theTargetsAreLargeAndAligned(edges = true)
-        same("the times", HomeSizes.SIDE * scale, bounds(hasText("18:41")).end)
+        same("the times", HomeSizes.SIDE, bounds(hasText("18:41")).end)
     }
 
     @Test fun theSettingsStandOnOnePage() {

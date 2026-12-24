@@ -1436,10 +1436,8 @@ The user reports that the car changes between light and dark by itself, also in 
 - One main screen, plus the programme list, the settings and "About".
 - Written in Compose, for 1920x720 landscape first, with the car's system bar on the left.
 - The car reports `w1760dp h656dp 160dpi`: the app's window is 1760 x 656 dp without the system bars, at density 1.
-- The pages are drawn for 1200 x 480 dp, and are scaled to the window by the smaller of height / 480 and width / 1200.
-  The scale is never below 1 and never above 2.
-  In the car it is 1.37, so the page measures 1288 x 480 dp.
-- The sizes in this document are the drawn ones, before the scale.
+- Buttons, letters and the picture keep the sizes of this document in every window, and the space between them grows.
+  A trial with everything 1.37 times larger was too large for the user.
 - The large button, the picture and the texts beside them start on one line, and the button and the picture end on one line.
 - The main screen must fit without scrolling from 360 dp in height.
 - **Assumption:** in a window narrower than 600 dp everything stacks and scrolls.
