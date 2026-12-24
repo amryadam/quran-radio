@@ -54,6 +54,14 @@ class PlaceTest {
         assertEquals(0.0, place("latitude" to "0")!!.lat, 0.0) // the equator alone is one
     }
 
+    /** If only the country is known, the answer is the middle of it, and the times can be half an hour wrong. */
+    @Test fun aPlaceThatIsNotExactEnoughIsRefused() {
+        assertEquals("Riyadh", place("accuracy" to 100)?.city)
+        assertEquals("a text instead of a number", "Riyadh", place("accuracy" to "50")?.city)
+        listOf(101, 1_000, "1000", -1, "nil", "", JSONObject.NULL, null)
+            .forEach { assertNull("$it", place("accuracy" to it)) }
+    }
+
     /** A phone abroad and a VPN give a far wrong place. */
     @Test fun aZoneWithAnotherTimeIsRefused() {
         listOf("Europe/Berlin", "Africa/Cairo", "Asia/Dubai").forEach { assertNull(it, place("timezone" to it)) }

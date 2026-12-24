@@ -1343,7 +1343,7 @@ The app turns the results into the car's local time.
   So the open screen asks at the same time for the approximate place of the internet address, under the same permission and the same 24 hours.
 - A position from the GPS always replaces an approximate one.
   An approximate one replaces only a GPS position that is older than 24 hours.
-- The answer is refused if its numbers are not a real place, or if its time zone has another UTC offset now than the car's zone.
+- The answer is refused if its numbers are not a real place, if it may be wrong by more than 100 km, or if its time zone has another UTC offset now than the car's zone.
   A phone abroad or a VPN gives a place far away, and wrong prayer times are worse than none.
 - After a failure the app asks again only at the next opening of the screen, or when internet comes back while it is open.
 - "About" shows when the position was last updated, and for an approximate one that it comes from the internet connection, with the city.
@@ -1363,6 +1363,7 @@ The parts of the answer that the app reads:
   "city": "Riyadh",
   "latitude": "24.7136",
   "longitude": "46.6753",
+  "accuracy": 20,
   "timezone": "Asia/Riyadh"
 }
 ```

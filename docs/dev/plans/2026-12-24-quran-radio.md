@@ -405,6 +405,9 @@ They belong to version 0.2.0, and the spec already says the new rules.
 | What the user saw or asked | Cause | Change |
 |---|---|---|
 | The radio came back 13 s after a CarPlay song | 5 s of waiting, 5 s more because DiPlay's silent track counted as music, 3 s for a new connection | It waits 2 s, believes DiPlay's session, and keeps the stream loaded: `RadioAction.Hold` |
+| The button and the picture were not aligned, and the pages were small | The car's window is 1760 x 656 dp, and the pages were drawn for 1200 x 480 | `PageFrame` scales every page to the window, and the picture is as high as the button |
+| No prayer times, because the car has no GPS | Only the GPS was asked | `PlaceSearch` also asks for the approximate place of the internet address, and takes it if it is right to 100 km |
+| Playing took 11 to 13 % of one processor core, measured in the car | Steady volume, and a player that woke up 100 times a second | `Decibels` from tables, and no track for data beside the sound |
 | The screen should open when the car starts | The first decision was a start in the background | `BootStart` also opens the main screen |
 
 ## Phase 1: project and decision core
