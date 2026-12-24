@@ -50,11 +50,11 @@ fun TodayScreen(model: TodayModel, back: () -> Unit) = BoxWithConstraints(Modifi
         if (wide) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { title() }
-                Prayers(model.prayers)
+                Prayers(model.prayers, Alignment.End)
             }
         } else {
             title()
-            Prayers(model.prayers)
+            Prayers(model.prayers, Alignment.Start)
         }
         model.note?.let { Words(it, 24f, 32f, maxLines = 3) }
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -97,9 +97,11 @@ fun TodayScreen(model: TodayModel, back: () -> Unit) = BoxWithConstraints(Modifi
     }
 }
 
-/** The six times. The next prayer has the colour of time. */
+/** The six times, on the side that ends with the edge of the list. The next prayer has the colour of time. */
 @Composable
-private fun Prayers(prayers: List<PrayerTime>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+private fun Prayers(prayers: List<PrayerTime>, side: Alignment.Horizontal) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(20.dp, side),
+) {
     prayers.forEach {
         val colour = if (it.isNext) colours.time else colours.secondText
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
