@@ -42,6 +42,8 @@ Tests hold most of these rules: `PaletteTest`, `RedrawTest`, `DayAndNightTest`, 
 - The state flows go on for 5 s after a page is hidden, so a short look elsewhere starts nothing again.
 - Today opens at the current programme.
   When the list arrives later, it goes there once, and after that it stays where the driver left it.
+- After "Don't ask again" Android no longer asks for the location.
+  "Show prayer times" then opens the page of the app in the car's settings, if the car has one.
 - A title or description on the main screen is cut between two words after 120 characters.
   That is a limit for a text beside a driving person.
 - "Adhan at Cairo's time, not yours" stands under a scheduled adhan when the car is not in Cairo's zone.

@@ -148,9 +148,12 @@ class MainActivity : ComponentActivity() {
             )
         },
     ) {
+        var refusedBefore by rememberSaveable { mutableStateOf(false) }
         val askPosition = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             graph.position.refreshIfOld()
             model.askedForPosition()
+            // An empty answer means that the question was broken off.
+            if (it.isNotEmpty() && !graph.position.allowed() && !refusedBefore && !refusedOnce()) openAppPage()
         }
         val state = model.uiState.collectAsStateWithLifecycle().value ?: return
         val texts = LocalTexts.current
@@ -160,6 +163,7 @@ class MainActivity : ComponentActivity() {
                 play = model.play,
                 stop = model.stop,
                 showPrayerTimes = {
+                    refusedBefore = refusedOnce()
                     askPosition.launch(
                         arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                     )
@@ -169,6 +173,13 @@ class MainActivity : ComponentActivity() {
             )
         }
         HomeScreen(home, actions, picture(home.pictureUrl, model))
+    }
+
+    /** False before the first refusal, and again after "Don't ask again". Then Android refuses without a question. */
+    private fun refusedOnce() = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun openAppPage() = open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) {
+        graph.log.add("This car has no page for the settings of an app")
     }
 
     /** In memory only while the main screen can be seen. When the driver comes back it is read from the disk. */
