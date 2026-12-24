@@ -110,5 +110,17 @@ The broadcast is much louder in some programmes than in others.
 | Compressor | -22 dB, knee 10 dB, ratio 6, 5 ms and 200 ms, make-up 11.0 dB |
 | Limiter | -2 dB, no knee, ratio 20, 2 ms and 50 ms, make-up 1.1 dB |
 
+This runs for every frame of the sound all the time the radio plays, so it must stay light:
+
+- The gain is worked out for every single frame.
+  One gain for a group of frames would react to the highest sample of the group, and loud tones would come out about half a decibel quieter.
+- The stages add up in decibels, so a frame needs one logarithm and one power.
+  `Decibels` reads both from two small tables, within 0.0001 dB of the real functions.
+- The samples are copied in bulk through a `ShortBuffer` into arrays that are reused.
+  No array is created while the radio plays, unless a larger buffer arrives.
+- The size of the buffers that Media3 hands over changes nothing in the sound.
+- `SteadyVolumeSameSoundTest` holds every sample against the plain formula.
+  At most 0.01 dB and one step of the 16 bits may differ.
+
 The switch in Settings works while the radio plays.
-When it is off, the sound passes through unchanged.
+When it is off, the sound passes through unchanged, in one bulk copy.

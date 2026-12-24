@@ -1122,7 +1122,9 @@ The user's web version already solves this, and its numbers are reused as a Kotl
 They are 0.6 times the reduction at full scale.
 
 All channels get the same gain.
-When steady volume is off, the processor passes the sound through unchanged.
+The gain is worked out for every frame, with one logarithm and one power from small tables instead of two of each from the maths library.
+The samples are read and written in bulk, and no array is created while the radio plays, unless a larger buffer arrives.
+When steady volume is off, the processor passes the sound through unchanged, in one bulk copy.
 The switch works while the radio plays.
 
 ## Programme schedule
@@ -2264,7 +2266,7 @@ githubRepository=amryadam/quran-radio
 | Schedule parser, bad input | Missing, blank and `"null"` text, CRLF, wrong times, overlap, wrong day, broken JSON |
 | Prayer times | The check below |
 | Hijri date | 24 December 2026 is 15 Rajab 1448, and 8 February 2027 is 1 Ramadan 1448 |
-| Steady volume | Generated tones: quiet is raised, loud is lowered, silence stays unchanged, nothing exceeds full scale |
+| Steady volume | Generated tones: quiet is raised, loud is lowered, silence stays unchanged, nothing exceeds full scale. Every sample is within 0.01 dB and one 16-bit step of the plain formula, at 44.1 and 48 kHz, mono and stereo, with buffers of any size |
 | Boot rules, storage | Robolectric with API 28 |
 | Widgets | All three laid out as the home screen does it, in each size, both languages, every state and all twelve Hijri months: no letter is cut |
 | No screen at boot | No boot path opens an activity |

@@ -14,25 +14,36 @@ class SteadyVolume(sampleRate: Int, private val channels: Int) {
     private val compressor = Dynamics(sampleRate, -22.0, 10.0, 6.0, 0.005, 0.200, 11.0)
     private val limiter = Dynamics(sampleRate, -2.0, 0.0, 20.0, 0.002, 0.050, 1.1)
 
+    private val makeUpDb = compressor.makeUpDb + limiter.makeUpDb
+
     private var blockPower = 0.0
     private var blockCount = 0
     private var slowGainDb = 0.0
     private var slowTarget = 1.0
     private var slowGain = 1.0
 
-    /** Changes one frame, one sample for each channel, in place. */
-    fun process(frame: FloatArray) {
-        var peak = 0.0
-        for (i in 0 until channels) {
-            val sample = frame[i].toDouble()
-            blockPower += sample * sample
-            peak = max(peak, abs(sample))
+    /** Changes whole frames in place. The samples of a frame stand side by side, one for each channel. */
+    fun process(samples: FloatArray, count: Int = samples.size) {
+        for (start in 0 until count step channels) {
+            var peak = 0f
+            for (i in start until start + channels) {
+                val sample = samples[i]
+                blockPower += sample.toDouble() * sample
+                peak = max(peak, abs(sample))
+            }
+            if (++blockCount == blockFrames) endBlock()
+            slowGain += (slowTarget - slowGain) * slide
+            val gain = gainFor(peak).toFloat()
+            for (i in start until start + channels) samples[i] = (samples[i] * gain).coerceIn(-1f, 1f)
         }
-        if (++blockCount == blockFrames) endBlock()
-        slowGain += (slowTarget - slowGain) * slide
-        val compressed = slowGain * compressor.gainFor(peak * slowGain)
-        val gain = compressed * limiter.gainFor(peak * compressed)
-        for (i in 0 until channels) frame[i] = (frame[i] * gain).coerceIn(-1.0, 1.0).toFloat()
+    }
+
+    /** All stages add up in decibels, so a frame needs one logarithm and one power, both from [Decibels]. */
+    private fun gainFor(peak: Float): Double {
+        val levelDb = Decibels.of((peak * slowGain).toFloat())
+        val compressedDb = compressor.reduce(levelDb)
+        val limitedDb = limiter.reduce(levelDb + compressor.makeUpDb - compressedDb)
+        return slowGain * Decibels.gain(makeUpDb - compressedDb - limitedDb)
     }
 
     private fun endBlock() {
@@ -64,28 +75,64 @@ internal class Dynamics(
     ratio: Double,
     attackSeconds: Double,
     releaseSeconds: Double,
-    makeUpDb: Double,
+    val makeUpDb: Double,
 ) {
     private val slope = 1 - 1 / ratio
     private val attack = 1 - exp(-1.0 / (attackSeconds * sampleRate))
     private val release = 1 - exp(-1.0 / (releaseSeconds * sampleRate))
-    private val makeUp = fromDb(makeUpDb)
     private var reductionDb = 0.0
 
-    /** The gain for a sample with this peak level. */
-    fun gainFor(peak: Double): Double {
-        val wanted = reductionAt(toDb(peak))
+    /** Moves the reduction by one frame towards the one for this level, and returns it. */
+    fun reduce(levelDb: Double): Double {
+        val wanted = reductionAt(levelDb)
         reductionDb += (wanted - reductionDb) * if (wanted > reductionDb) attack else release
-        return makeUp * fromDb(-reductionDb)
+        return reductionDb
     }
 
     fun reductionAt(levelDb: Double): Double {
         val over = levelDb - thresholdDb
         return when {
             over <= -kneeDb / 2 -> 0.0
-            over < kneeDb / 2 -> slope * (over + kneeDb / 2).pow(2) / (2 * kneeDb)
+            over < kneeDb / 2 -> slope * (over + kneeDb / 2) * (over + kneeDb / 2) / (2 * kneeDb)
             else -> slope * over
         }
+    }
+}
+
+/**
+ * Decibels of every frame, read from two small tables with a straight line between their entries.
+ * They are within 0.0001 dB of the real functions, at a small part of their cost.
+ *
+ * ```text
+ * float = 2^exponent * mantissa      dB = exponent * 6.02 + table[mantissa]
+ * ```
+ */
+internal object Decibels {
+    private const val STEPS = 256
+    private const val REST_BITS = 15 // a float has 23 bits of mantissa, and the first 8 choose the step
+    private const val EXPONENT_ZERO = 127
+    private const val REST_SHARE = 1.0 / (1 shl REST_BITS)
+    private val octaveDb = toDb(2.0)
+    private val stepsPerDb = STEPS / octaveDb
+    private val levels = DoubleArray(STEPS + 1) { toDb(1.0 + it.toDouble() / STEPS) - EXPONENT_ZERO * octaveDb }
+    private val gains = DoubleArray(STEPS + 1) { 2.0.pow(it.toDouble() / STEPS) }
+
+    /** The level of a value that is not negative. For 0 it is far below every threshold. */
+    fun of(value: Float): Double {
+        val bits = value.toRawBits()
+        val step = (bits ushr REST_BITS) and (STEPS - 1)
+        val rest = (bits and ((1 shl REST_BITS) - 1)) * REST_SHARE
+        val low = levels[step]
+        return (bits ushr (REST_BITS + 8)) * octaveDb + low + (levels[step + 1] - low) * rest
+    }
+
+    /** The factor for a gain between -700 and +700 dB. */
+    fun gain(db: Double): Double {
+        val position = db * stepsPerDb + EXPONENT_ZERO * STEPS // above 0, so cutting it off rounds it down
+        val index = position.toInt()
+        val step = index and (STEPS - 1)
+        val low = gains[step]
+        return (low + (gains[step + 1] - low) * (position - index)) * Float.fromBits((index / STEPS) shl 23)
     }
 }
 
