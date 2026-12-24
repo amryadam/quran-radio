@@ -35,6 +35,7 @@ data class RadioState(
     val focus: Focus = Focus.NONE,
     val gate: Gate = Gate.NONE,               // what a start is waiting for
     val player: PlayerPhase = PlayerPhase.IDLE,
+    val held: Boolean = false,                // the stream is kept ready without a sound, and `player` is IDLE
     val source: StreamSource = StreamSource.OFFICIAL,
     val otherStreamTried: Boolean = false,    // the other stream already failed in this round
     val failedRounds: Int = 0,
@@ -48,7 +49,8 @@ data class RadioState(
     val afterCarPlay: Boolean = false,        // gave way to CarPlay music and has not come back yet
     val guidanceIgnored: Boolean = false,     // a guidance player that is open but taken as silent
     val lossAtMs: Long? = null,               // set from a loss until focus is held again
-    val carPlayPlayedSinceLoss: Boolean = false, // DiPlay's session was playing at some time after the loss
+    val trackSinceLoss: Boolean = false,      // another player of music was open at some time after the loss
+    val waitsForTrack: Boolean = false,       // CarPlay sounds without saying so, until no such player is open
     val reclaimTimesMs: List<Long> = emptyList(), // automatic reclaims in the last 10 minutes
     val resumeAfterCarPlay: Boolean = true,   // the driver's setting
     val pauseFailed: Boolean = false,         // CarPlay did not pause when the driver tapped Play
@@ -73,7 +75,7 @@ data class RadioState(
     /** Nothing else is heard, as far as events can tell. The audio mode is looked at separately. */
     val quiet: Boolean
         get() = !sessions.carPlayPlaying && !sessions.otherPlaying &&
-            !voice.callOrAssistant && !guidanceMutes && !voice.other
+            !voice.callOrAssistant && !guidanceMutes && !voice.other && !(waitsForTrack && voice.media)
 
     private val focusIsAway: Boolean
         get() = wanted && (focus == Focus.LOST_FOR_NOW || focus == Focus.DELAYED)

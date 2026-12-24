@@ -4,8 +4,8 @@ The four pages, the dial, the texts, and the change between day and night.
 
 ## Invariants
 
-- The app never opens its own screen.
-  It opens only after a tap.
+- The app opens its own screen only at the start of the car, see [start-with-the-car.md](start-with-the-car.md#the-screen-at-the-start).
+  Otherwise it opens only after a tap.
 - Every button and row is at least 76 dp high.
 - Letters are never smaller than 20 sp.
 - Nothing moves on the screen, and pages change without a transition.
@@ -18,7 +18,7 @@ The four pages, the dial, the texts, and the change between day and night.
 - The main screen works only for what changed, and the same texts draw nothing.
 - A page collects its data only while it can be seen.
 
-Tests hold most of these rules: `PaletteTest`, `RedrawTest`, `DayAndNightTest`, `HomeScreenTest` and `RadioTextsTest`.
+Tests hold most of these rules: `AlignmentTest`, `PaletteTest`, `RedrawTest`, `DayAndNightTest`, `HomeScreenTest` and `RadioTextsTest`.
 
 ## Pages
 
@@ -46,11 +46,30 @@ Tests hold most of these rules: `PaletteTest`, `RedrawTest`, `DayAndNightTest`, 
   "Show prayer times" then opens the page of the app in the car's settings, if the car has one.
 - A title or description on the main screen is cut between two words after 120 characters.
   That is a limit for a text beside a driving person.
+- "Sources and licences" on the About page names the service for the approximate place.
+  It also says when the last position was found, and for an approximate one that it comes from the internet connection and near which city.
 - "Adhan at Cairo's time, not yours" stands under a scheduled adhan when the car is not in Cairo's zone.
+
+## Size of the screen
+
+`PageFrame` stands around every page, in the app and in the tests of the pages.
+It keeps the page clear of the car's bars.
+
+- The car's window is 1760 x 656 dp without the bars, at 160 dpi.
+- Buttons, letters and the picture have the same size in every window, and the space between them grows.
+  A trial made everything 1.37 times larger to fill the car's window, and the driver found it too large.
+- The car's own text size counts.
+
+`AlignmentTest` checks the edges of the pages in the car's window, at 1200 x 480, at 1280 x 800 and on a phone, at text size 1 and 1.3.
+The reference pictures whose names start with `car_` have the size and density of the car.
 
 ## Home
 
 `HomeSizes` decides what there is room for.
+The large button, the picture and the texts beside them start on one line.
+The button and the picture also end on one line, with and without "Stay stopped".
+The picture is as high as the button, and loses its sides when the width is short.
+In the car it is whole, and the space above the row is the same as below it.
 The page fits without scrolling from 360 dp in height, at the car's normal text size.
 With larger text it scrolls instead of losing its end.
 

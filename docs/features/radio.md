@@ -105,23 +105,25 @@ A player that is gone therefore does not mean that the call is over.
 | Lost for a moment, also "may duck" | Mutes at once |
 | Gain | Unmutes, or connects again, but never before a call is over |
 | Lost for good, without notification access | Gives way |
-| Lost for good, with access | Mutes, and judges after 3 s |
+| Lost for good, with access | Mutes, and judges as soon as CarPlay plays, or after 3 s |
 
 ```text
  focus lost for good
         |
         v
- mute, wait 3 s, look at the sound
-        |
-        +-- CarPlay plays --------------------> yield
+ mute ------- CarPlay plays, now or
+        |     within the 3 s ----------------> yield at once
+        v
+ wait 3 s, look at the sound
         |
         +-- CarPlay just connected, nobody
         |   plays, fewer than 3 in 10 min ----> take focus back,
         |                                       after a call or
         |                                       another player
         |
-        +-- CarPlay played since the loss,
-        |   no other app plays ---------------> yield
+        +-- CarPlay is there and a player of
+        |   music was open, no other app -----> yield until
+        |                                       it closes
         |
         +-- anything else --------------------> give way
 ```
@@ -164,16 +166,50 @@ But a missing gain can also mean that somebody still holds the focus, so the rad
 
 ## CarPlay music
 
-"Yield" means: disconnect, give up the focus, stay wanted, and wait.
+"Yield" means: keep the stream ready without a sound, give up the focus, stay wanted, and wait.
 
-- The radio comes back when all has been quiet for 5 s: no session plays, no call, assistant, navigation voice or other player, a normal audio mode and no active music.
-  After a call these are the same 5 s, not 5 more.
+- The radio comes back when all has been quiet for 0.5 s: no session plays, no call, assistant, navigation voice or other player, a normal audio mode and no active music.
+  When a song was skipped in the car, the iPhone reported no pause at all, so this time is not for songs.
+  It is for calls and Siri: the music pauses first, and their sound is seen a moment later.
+- After a call it still waits for the 5 s of the call, which run at the same time.
+- Active music is not asked while DiPlay's session is there.
+  In the car its silent track stayed open for 6 s after the music, and its session passes on what the iPhone itself says.
 - There is no time limit on this wait.
-- The third return in 10 minutes that is lost again within 10 s ends the wait.
-  Otherwise two apps could take turns for ever.
+- After three returns in 10 minutes that were lost again within 10 s, the radio waits for 30 quiet seconds instead of half a second.
+  Otherwise it would come and go while somebody opens one short video after the other.
+- An app on the phone, such as Twitter, can open CarPlay's sound while DiPlay's session goes on saying "paused".
+  In the car, Twitter sent plain silence for 56 s.
+  The radio then waits until no other player of music is open (`waitsForTrack`), and comes back 0.5 s later.
+  If the session says "playing" meanwhile, it also tells the end again.
 - The wait ends with `GAVE_WAY` when the setting "Resume after CarPlay music" is switched off or notification access is taken away.
-- If the internet is missing when the 5 s end, the radio waits for it without asking for the focus.
+- If the internet is missing when the 0.5 s end, the radio waits for it without asking for the focus.
   When the internet is there, it still waits for silence.
+
+## The stream that is kept ready
+
+A new connection takes about 3 s, so the player goes on loading while the radio may not sound.
+The driver then hears the radio at once.
+
+```text
+ connected, sounding or muted
+        |
+        | yields, or muted for 30 s, or no gain came
+        v
+ held: paused player that goes on loading
+        |                 |                  |
+        | may sound       | network lost     | Stop, gives way
+        v                 v                  v
+ sound at once      loads again with     closed
+                    the next network
+```
+
+- `held` in the state says so, and `player` is `IDLE` meanwhile: nothing can be heard.
+- The paused player has no active sound track, so Android and other apps do not take it for music.
+- Every 10 s, and once more when it may sound again, it moves on to the live sound, which is already loaded.
+  After a failure it tries again at the same moment.
+- There is no time limit, and it uses as much data as playing: about 167 MB an hour, measured in the car.
+- Only the official stream is held.
+  The relay cannot move on to the live sound, so it is closed.
 
 ## Streams
 
@@ -189,11 +225,13 @@ But a missing gain can also mean that somebody still holds the focus, so the rad
 - A new default network resets everything and connects again with the official stream.
   Without a network nothing is tried.
 - Falling behind the live window is no failure: the player jumps to live.
-- After 30 muted seconds the player disconnects to save data.
+- After 30 muted seconds the player pauses, and the stream is only [kept ready](#the-stream-that-is-kept-ready).
 - Android's "validated" flag is not needed, because the car has no Google services.
 
 `Media3StreamPlayer` switches off Media3's own focus handling and the video track.
-It holds 15 to 30 s of sound, and it exists only while it is connected.
+It also switches off the track for data beside the sound, because Media3 wakes up 100 times a second for such a track.
+The speed is fixed at 1, so a recitation is never stretched to follow the live sound.
+It holds 15 to 30 s of sound, and it exists only while it is connected or held.
 
 ## Timers
 
@@ -204,10 +242,10 @@ Starting a timer replaces a running one, and each one checks that it still appli
 | --- | --- | --- |
 | `LOSS_CHECK` | 3 s | Wait after a loss before judging who plays |
 | `CALL_END` | 5 s | Silence after a call or assistant, then a look at the audio mode |
-| `QUIET` | 5 s | Silence after CarPlay music |
+| `QUIET` | 0.5 s, 30 s after three short returns, or the rest of the 5 s after a call | Silence after CarPlay music |
 | `CARPLAY_PAUSE` | 3 s | Wait for CarPlay to pause |
 | `GUIDANCE_LIMIT` | 30 s | A navigation voice open longer than this is ignored |
-| `MUTE_LIMIT` | 30 s | A muted player disconnects |
+| `MUTE_LIMIT` | 30 s | A muted player pauses and is only kept ready |
 | `STALL` | 20 s, relay 8 s | No sound counts as a failure |
 | `STEADY` | 30 s | Play that resets the failure count |
 | `RETRY` | 2, 4, 8, 16, 20 s | Wait after a failed round |
@@ -220,7 +258,7 @@ Its stream may still count as active music, see [Limits](#limits).
 
 ## Limits
 
-- When an automatic start finds CarPlay connected but silent, active music is not asked, because CarPlay's open and silent track counts as music.
+- While CarPlay is connected but silent, an automatic start and the return after CarPlay music do not ask for active music, because CarPlay's open and silent track counts as music.
   An app that plays without a media session is then not noticed.
 - When the radio takes the focus back from a silent CarPlay, active music is not asked either.
   Its own muted player would count.
@@ -228,7 +266,7 @@ Its stream may still count as active music, see [Limits](#limits).
   Later prompts in the same open stream then sound over the radio.
 - Android 9 counts a navigation stream that stays open as active music, also when it gives only silent sound.
   The voice itself is ignored after 30 s, but wherever the radio asks for active music it stays on the safe side.
-  The return after CarPlay music then waits until that stream closes or the driver taps Play.
+  Without DiPlay's session the return after CarPlay music then waits until that stream closes or the driver taps Play.
   The wait for a missing gain lasts until the stream closes, or until the driver taps Stop and then Play.
 - A player of another kind that some app never closes holds back every start and return by itself.
   A start with the car then gives way after 60 s, and one tap on Play helps.

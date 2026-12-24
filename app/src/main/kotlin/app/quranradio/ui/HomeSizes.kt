@@ -8,12 +8,11 @@ package app.quranradio.ui
  */
 data class HomeSizes(
     val low: Boolean,              // smaller gaps, and one line of titles on the dial
-    val body: Float,               // the height between the header and the dial
+    val body: Float,               // the height between the header and the dial, of the buttons and the picture
     val dateLines: Int,
     val pictureWidth: Float,       // 0 when there is no room
     val stayUnderPlay: Boolean,    // or beside it
 ) {
-    val pictureHeight get() = pictureWidth * 9 / 16
     val block get() = if (low) 36f else 67f
     val gap get() = if (low) 4f else 11f
     val underDial get() = if (low) 0f else 4f
@@ -34,9 +33,12 @@ data class HomeSizes(
         const val LINE = 31f
         const val DESCRIPTION_LINE = 37f
 
+        /** The largest picture. It is as high as the button, and loses its sides when the width is short. */
+        const val FULL_BODY = 240f
+        const val FULL_PICTURE = FULL_BODY * 16 / 9
+
         private const val LOW_BELOW = 440f
-        private const val FULL_BODY = 240f
-        private const val MIN_TEXT = 300f
+        private const val MIN_TEXT = 325f
         private const val MIN_PICTURE = 160f
         private const val DIAL_EXTRA = 21f
 
@@ -50,7 +52,7 @@ data class HomeSizes(
             val body = (height - rest).coerceIn(least, maxOf(least, FULL_BODY))
             val prayer = (2 * LINE + TITLE_LINE) * text + 6 * draft.textGap
             val free = width - 2 * SIDE - BUTTON - PRAYERS - 3 * COLUMN_GAP - MIN_TEXT * text
-            val picture = minOf(320f, body * 16 / 9, free)
+            val picture = minOf(body * 16 / 9, free)
             return draft.copy(
                 body = body,
                 // A long Hijri date takes two lines, so both dates need three.

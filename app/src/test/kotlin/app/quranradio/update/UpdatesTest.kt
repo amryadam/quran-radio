@@ -363,6 +363,7 @@ class UpdatesTest {
     @Test fun cancelClosesTheConnection() {
         val updates = updates(io = Dispatchers.IO).also { it.checkNow() }
         eventually { updates.state.value.step == UpdateStep.AVAILABLE }
+        val isOpen = CountDownLatch(1)
         val closed = CountDownLatch(1)
         val address = URL(null, "https://example.org/", object : URLStreamHandler() {
             override fun openConnection(url: URL) = object : HttpURLConnection(url) {
@@ -373,11 +374,12 @@ class UpdatesTest {
         })
         apk = {
             opened!!(address)
+            isOpen.countDown()
             while (closed.count > 0) try { closed.await() } catch (_: InterruptedException) { }
             throw IOException("closed")
         }
         updates.download()
-        eventually { calls.last() == "download" }
+        eventually { isOpen.count == 0L } // cancelled earlier, it is never opened
         updates.cancel()
         assertTrue(closed.await(5, TimeUnit.SECONDS))
         repeat(20) {

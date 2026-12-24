@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -52,5 +53,20 @@ class ManifestTest {
         assertTrue(job.exported)
         val answers = context.packageManager.getReceiverInfo(ComponentName(context, InstallReceiver::class.java), 0)
         assertFalse(answers.exported)
+    }
+
+    /** Each named host, and whether it may be asked without encryption. The base rule says no. */
+    @Test fun onlyTheRelayMayBeAskedWithoutEncryption() {
+        val found = mutableMapOf<String, Boolean>()
+        var plain = true
+        context.resources.getXml(R.xml.network_security).use { xml ->
+            while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                if (xml.eventType == XmlPullParser.TEXT) found[xml.text] = plain
+                if (xml.eventType != XmlPullParser.START_TAG) continue
+                plain = xml.getAttributeBooleanValue(null, "cleartextTrafficPermitted", plain)
+                if (xml.name == "base-config") found["base"] = plain
+            }
+        }
+        assertEquals(mapOf("base" to false, "radiojar.com" to true, "get.geojs.io" to false), found)
     }
 }

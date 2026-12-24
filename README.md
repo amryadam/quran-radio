@@ -16,6 +16,14 @@ None of them is in this repository.
 
 It has no accounts, no advertisements and no analytics, and uses no Google services.
 
+## Privacy
+
+- Prayer times are calculated in the app, and the car's position never leaves it.
+- The app looks for a position only after you allow it to use the location.
+- It then asks the GPS, and also `get.geojs.io` for the approximate place of the internet connection, because some cars have no GPS.
+  That request says nothing about the car, but the service sees the internet address, as every server does.
+- The other servers that the app asks see that address too: those of the streams, the schedule, the pictures and the updates.
+
 ## Download
 
 The app is `quran-radio.apk` in the [latest release](https://github.com/amryadam/quran-radio/releases/latest), for Android 9 and newer.

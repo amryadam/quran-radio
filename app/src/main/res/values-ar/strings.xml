@@ -174,4 +174,7 @@
         <item>ذو القعدة</item>
         <item>ذو الحجة</item>
     </string-array>
+    <string name="last_place">آخر تحديد للموقع: %1$s. موقع تقريبي من اتصال الإنترنت</string>
+    <string name="last_place_near">آخر تحديد للموقع: %1$s، قرب %2$s. موقع تقريبي من اتصال الإنترنت</string>
+    <string name="place_source">الموقع التقريبي من اتصال الإنترنت: geojs.io. ترى هذه الخدمة عنوان الإنترنت كما يراه أي موقع</string>
 </resources>

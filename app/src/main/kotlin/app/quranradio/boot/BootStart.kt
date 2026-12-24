@@ -13,6 +13,7 @@ class BootStart(
     private val elapsedMs: () -> Long,
     private val log: EventLog,
     private val withoutRadio: () -> Unit,     // the driver does not want the radio to start with the car
+    private val showScreen: () -> Unit,
     private val startRadio: () -> Unit,
 ) {
     /** The mark is on the disk before the radio starts. Otherwise a crash could start it again and again. */
@@ -23,6 +24,7 @@ class BootStart(
         if (!startWithCar()) return withoutRadio()
         if (store.bootHandled()) return
         store.saveBootHandled()
+        showScreen()
         startRadio()
     }
 

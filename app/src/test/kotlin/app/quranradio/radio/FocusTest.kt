@@ -6,6 +6,7 @@ import app.quranradio.radio.FakeRadio.Companion.noAccess
 import app.quranradio.radio.RadioAction.AbandonFocus
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.EndService
 import app.quranradio.radio.RadioAction.RequestFocus
 import app.quranradio.radio.RadioAction.SetMuted
@@ -88,7 +89,7 @@ class FocusTest {
         radio.sessions(access(otherPlaying = true))
         radio.advance(30_000)
         radio.focus(FocusChange.GAIN)
-        assertEquals(listOf(SetMuted(true), Disconnect, Connect(OFFICIAL)), radio.done())
+        assertEquals(listOf(SetMuted(true), Hold, Connect(OFFICIAL)), radio.done())
     }
 
     @Test fun lossWithoutAccessGivesWayAtOnce() {
@@ -141,6 +142,93 @@ class FocusTest {
     @Test fun sessionThatWasThereWhenTheWatchStartedIsNoReasonToReclaim() {
         radio.playing(access(carPlayPresent = true))
         radio.focus(FocusChange.LOSS)
+        radio.advance(3_000)
+        assertEquals(EndReason.OTHER_APP, radio.state.end)
+    }
+
+    // An app on the phone opens CarPlay's sound, and DiPlay's session goes on saying "paused"
+
+    private fun phoneAppOpens() {
+        radio.playing(access(carPlayPresent = true))
+        radio.focus(FocusChange.LOSS)
+        radio.advance(400)
+        radio.voice(media = true)
+        radio.advance(2_600)
+    }
+
+    /** Seen in the car: Twitter opened a stream of plain silence for 56 s. */
+    @Test fun anAppOnThePhoneOnlyPausesTheRadio() {
+        phoneAppOpens()
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.advance(3_600_000)
+        assertEquals("its player is still open", Phase.YIELDED, radio.phase)
+        assertTrue(radio.ready)
+        assertTrue(radio.timers.isEmpty())
+        radio.voice()
+        radio.advance(499)
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.advance(1)
+        assertEquals(listOf(RequestFocus, Connect(OFFICIAL)), radio.done().takeLast(2))
+    }
+
+    @Test fun aShortSoundOfThePhoneOnlyPausesTheRadioToo() {
+        radio.playing(access(carPlayPresent = true))
+        radio.focus(FocusChange.LOSS)
+        radio.voice(media = true)
+        radio.advance(2_000)
+        radio.voice()
+        radio.advance(1_000)
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.advance(500)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun aPlayerThatWasOpenBeforeTheLossCountsToo() {
+        radio.playing(access(carPlayPresent = true))
+        radio.voice(media = true)
+        radio.focus(FocusChange.LOSS)
+        radio.advance(3_000)
+        assertEquals(Phase.YIELDED, radio.phase)
+    }
+
+    /** From then on the session tells the end, and the open player does not count again. */
+    @Test fun aSongAfterTheAppEndsWithItsPause() {
+        phoneAppOpens()
+        radio.sessions(access(carPlayPlaying = true))
+        radio.advance(180_000)
+        radio.carPlayPauses()
+        radio.advance(500)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun anAppThatOpensAgainWithoutInternetIsStillWaitedFor() {
+        phoneAppOpens()
+        radio.send(RadioEvent.NetworkLost)
+        radio.voice()
+        radio.advance(500)
+        assertEquals(Phase.WAITING_FOR_INTERNET, radio.phase)
+        radio.voice(media = true)
+        radio.send(RadioEvent.NetworkAvailable)
+        radio.advance(60_000)
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.voice()
+        radio.advance(500)
+        assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun anotherAppOfTheCarStillEndsTheRadio() {
+        radio.playing(access(carPlayPresent = true))
+        radio.focus(FocusChange.LOSS)
+        radio.voice(media = true)
+        radio.sessions(access(carPlayPresent = true, otherPlaying = true))
+        radio.advance(3_000)
+        assertEquals(EndReason.OTHER_APP, radio.state.end)
+    }
+
+    @Test fun aPlayerWithoutCarPlayStillEndsTheRadio() {
+        radio.playing()
+        radio.focus(FocusChange.LOSS)
+        radio.voice(media = true)
         radio.advance(3_000)
         assertEquals(EndReason.OTHER_APP, radio.state.end)
     }
@@ -199,20 +287,31 @@ class FocusTest {
         radio.playing()
         radio.carPlayMusicStarts()
         assertEquals(Phase.YIELDED, radio.phase)
-        assertEquals(listOf(SetMuted(true), Disconnect, AbandonFocus), radio.done())
+        assertEquals(listOf(SetMuted(true), Hold, AbandonFocus), radio.done())
         assertTrue(radio.timers.isEmpty())
     }
 
-    @Test fun musicThatStopsBeforeTheCheckEndsIsStillWaitedFor() {
+    /** Seen in the car: a song that was paused after 1 s, and the radio still took the 3 s to judge. */
+    @Test fun carPlayMusicIsJudgedAtOnce() {
         radio.playing(access(carPlayPresent = true))
         radio.focus(FocusChange.LOSS)
+        radio.advance(600)
         radio.sessions(access(carPlayPlaying = true))
-        radio.advance(2_000)
-        radio.carPlayPauses()
-        radio.advance(1_000)
         assertEquals(Phase.YIELDED, radio.phase)
-        radio.advance(5_000)
+        assertFalse(Timer.LOSS_CHECK in radio.timers)
+        radio.advance(1_000)
+        radio.carPlayPauses()
+        radio.advance(499)
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun musicThatWasSeenJustBeforeTheLossIsJudgedAtOnceToo() {
+        radio.playing(access(carPlayPresent = true))
+        radio.sessions(access(carPlayPlaying = true))
+        radio.focus(FocusChange.LOSS)
+        assertEquals(Phase.YIELDED, radio.phase)
     }
 
     @Test fun aCallThatPausesTheMusicBeforeTheCheckEndsIsWaitedForToo() {

@@ -2,6 +2,8 @@
 package app.quranradio.radio
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -29,8 +31,12 @@ class Media3StreamPlayer(
     private val steadyVolume: () -> Boolean,
     private val addBytes: (Long) -> Unit,
     private val emit: (RadioEvent) -> Unit,
+    private val address: (StreamSource) -> String = StreamSource::url,
 ) : StreamPlayer {
-    private var player: ExoPlayer? = null
+    internal var player: ExoPlayer? = null
+        private set
+    private val handler = Handler(Looper.getMainLooper())
+    private var held = false
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -53,17 +59,52 @@ class Media3StreamPlayer(
 
     override fun connect(source: StreamSource) {
         val player = player ?: build().also { this.player = it }
+        val ready = held && source == StreamSource.OFFICIAL && player.playbackState != Player.STATE_IDLE // idle: it failed
+        letGo()
         player.volume = 1f
+        if (ready) player.seekToDefaultPosition() else load(player, source) // the live sound is already loaded
+        player.play()
+    }
+
+    private fun load(player: ExoPlayer, source: StreamSource) {
         player.setMediaItem(mediaItem(source))
         player.prepare()
-        player.play()
     }
 
     override fun setMuted(muted: Boolean) {
         player?.volume = if (muted) 0f else 1f
     }
 
+    /** A paused player has no open sound track, so neither Android nor another app takes it for music. */
+    override fun hold() {
+        val player = player ?: build().also { this.player = it }
+        player.pause()
+        // Asked again, it loads again: the network has changed, and the old connection may be dead without a word.
+        val healthy = !held && player.playbackState != Player.STATE_IDLE
+        if (!healthy || player.currentMediaItem != mediaItem(StreamSource.OFFICIAL)) load(player, StreamSource.OFFICIAL)
+        letGo()
+        held = true
+        handler.postDelayed(stayLive, STAY_LIVE_MS)
+    }
+
+    /**
+     * A paused player stands still while the broadcast goes on. So it moves to the live sound again and again.
+     * That place is already loaded, and Media3 only loads what is new, as if the stream was playing.
+     */
+    private val stayLive = object : Runnable {
+        override fun run() {
+            jumpToLive() // after a failure this also tries again
+            handler.postDelayed(this, STAY_LIVE_MS)
+        }
+    }
+
+    private fun letGo() {
+        held = false
+        handler.removeCallbacks(stayLive)
+    }
+
     override fun disconnect() {
+        letGo()
         player?.removeListener(listener)
         player?.release()
         player = null
@@ -75,8 +116,9 @@ class Media3StreamPlayer(
     }
 
     internal fun mediaItem(source: StreamSource): MediaItem = MediaItem.Builder()
-        .setUri(source.url)
+        .setUri(address(source))
         .setMimeType(if (source == StreamSource.OFFICIAL) MimeTypes.APPLICATION_M3U8 else null)
+        .setLiveConfiguration(NEVER_STRETCHED)
         .build()
 
     internal fun build(): ExoPlayer {
@@ -107,6 +149,7 @@ class Media3StreamPlayer(
                 )
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true) // for this one Media3 wakes up every 10 ms
                     .build()
                 addListener(listener)
             }
@@ -130,6 +173,13 @@ class Media3StreamPlayer(
         const val USER_AGENT = "QuranRadio/1.0"
         const val MIN_BUFFER_MS = 15_000
         const val MAX_BUFFER_MS = 30_000
+        const val STAY_LIVE_MS = 10_000L
+
+        /** Media3 could play a little faster or slower to follow the live sound. A recitation keeps its own speed. */
+        val NEVER_STRETCHED: MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()
+            .setMinPlaybackSpeed(1f)
+            .setMaxPlaybackSpeed(1f)
+            .build()
     }
 }
 

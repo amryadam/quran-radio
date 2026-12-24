@@ -5,6 +5,7 @@ import app.quranradio.radio.FakeRadio.Companion.access
 import app.quranradio.radio.FakeRadio.Companion.noAccess
 import app.quranradio.radio.RadioAction.Connect
 import app.quranradio.radio.RadioAction.Disconnect
+import app.quranradio.radio.RadioAction.Hold
 import app.quranradio.radio.RadioAction.SetMuted
 import app.quranradio.radio.RadioAction.StartTimer
 import app.quranradio.radio.StreamSource.OFFICIAL
@@ -62,7 +63,7 @@ class VoiceAndSessionTest {
         radio.advance(300_000)
         radio.voice(call = false)
         radio.advance(5_000)
-        assertEquals(listOf(SetMuted(true), Disconnect, Connect(OFFICIAL)), radio.done())
+        assertEquals(listOf(SetMuted(true), Hold, Connect(OFFICIAL)), radio.done())
     }
 
     @Test fun theEndOfACallDoesNotUnmuteWhileFocusIsLost() {

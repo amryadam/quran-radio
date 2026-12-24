@@ -47,6 +47,7 @@ class RadioControllerTest {
             player = object : StreamPlayer {
                 override fun connect(source: StreamSource) { calls += "connect $source" }
                 override fun setMuted(muted: Boolean) { calls += "muted $muted" }
+                override fun hold() { calls += "hold" }
                 override fun disconnect() { calls += "disconnect" }
             },
             focus = object : FocusGate {
@@ -170,7 +171,7 @@ class RadioControllerTest {
         controller.dispatch(RadioEvent.FocusChanged(FocusChange.LOSS))
         controller.dispatch(RadioEvent.SessionsChanged(FakeRadio.access(carPlayPlaying = true)))
         controller.dispatch(RadioEvent.TimerFired(Timer.LOSS_CHECK))
-        controller.dispatch(RadioEvent.SessionsChanged(FakeRadio.access(carPlayPresent = true)))
+        controller.dispatch(RadioEvent.SessionsChanged(FakeRadio.access()))
         log.lines.clear()
         fun look() = controller.dispatch(RadioEvent.TimerFired(Timer.QUIET))
         sound.musicActive = true
@@ -181,8 +182,8 @@ class RadioControllerTest {
         look()
         assertEquals(
             listOf(
-                "Sound: mode 0, music true, call or assistant false, guidance false, music player false, other player false, CarPlay present, not playing, other app playing false",
-                "Sound: mode 1, music true, call or assistant false, guidance false, music player false, other player false, CarPlay present, not playing, other app playing false",
+                "Sound: mode 0, music true, call or assistant false, guidance false, music player false, other player false, CarPlay none, other app playing false",
+                "Sound: mode 1, music true, call or assistant false, guidance false, music player false, other player false, CarPlay none, other app playing false",
             ),
             log.lines,
         )

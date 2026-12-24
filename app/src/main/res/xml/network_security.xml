@@ -4,4 +4,8 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">radiojar.com</domain>
     </domain-config>
+    <!-- The approximate place of the internet connection. Never without encryption, whatever the base rule says. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">get.geojs.io</domain>
+    </domain-config>
 </network-security-config>

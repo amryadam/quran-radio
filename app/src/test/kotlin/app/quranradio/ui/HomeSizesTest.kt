@@ -9,9 +9,15 @@ class HomeSizesTest {
     @Test fun theDrawnSizeHasRoomForEverything() {
         val sizes = HomeSizes.of(1_200f, 480f, 1f)
         assertEquals(320f, sizes.pictureWidth)
-        assertEquals(180f, sizes.pictureHeight)
+        assertTrue("it loses its sides, not its height", sizes.pictureWidth < sizes.body * 16 / 9)
         assertEquals(3, sizes.dateLines)
         assertTrue(sizes.stayUnderPlay && !sizes.low)
+    }
+
+    /** The broadcaster's pictures are 16:9. The size is the car's window of 1760 x 656 dp after the scale. */
+    @Test fun inTheCarThePictureIsWholeAndAsHighAsTheButton() {
+        val sizes = HomeSizes.of(1_287.8f, 480f, 1f)
+        assertEquals(sizes.body * 16 / 9, sizes.pictureWidth, 0.1f)
     }
 
     @Test fun theDatesGoBeforeThePicture() {

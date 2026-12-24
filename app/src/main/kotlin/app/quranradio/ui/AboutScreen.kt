@@ -35,8 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.quranradio.R
-import java.time.Instant
-import java.time.ZoneId
+import app.quranradio.prayer.Position
 import kotlinx.coroutines.launch
 
 const val INSTALL_COMMAND = "appops set app.quranradio REQUEST_INSTALL_PACKAGES allow"
@@ -69,7 +68,7 @@ data class UpdateCard(
 private enum class AboutPanel { LOG, SOURCES }
 
 @Composable
-fun AboutScreen(version: String, card: UpdateCard, lastPosition: Instant?, actions: AboutActions) =
+fun AboutScreen(version: String, card: UpdateCard, lastPosition: Position?, actions: AboutActions) =
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val texts = LocalTexts.current
         var open by remember { mutableStateOf<AboutPanel?>(null) }
@@ -199,16 +198,14 @@ enum class Licence(val label: String, val file: String) {
 }
 
 @Composable
-private fun Sources(lastPosition: Instant?, actions: AboutActions) {
+private fun Sources(lastPosition: Position?, actions: AboutActions) {
     val texts = LocalTexts.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     Note(texts[R.string.unofficial])
     Note(texts[R.string.sources])
-    lastPosition?.let {
-        val day = it.atZone(ZoneId.systemDefault()).toLocalDate()
-        Note(texts.format(R.string.last_position, "${texts.shortDate(day)} ${texts.time(it)}"))
-    }
+    Note(texts[R.string.place_source])
+    lastPosition?.let { Note(texts.lastPosition(it)) }
     Note(texts[R.string.free_software])
     if (actions.sourceAddress.isNotEmpty()) Note(texts.format(R.string.source_code, actions.sourceAddress))
     Note(texts[R.string.licences])

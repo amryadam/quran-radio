@@ -102,16 +102,17 @@ A test puts a fake in its place.
 
 | Interface | Android class | Job | Active |
 | --- | --- | --- | --- |
-| `StreamPlayer` | `Media3StreamPlayer` | Connects, mutes and disconnects one stream | While connected |
+| `StreamPlayer` | `Media3StreamPlayer` | Connects, mutes, keeps ready and disconnects one stream | While connected or held |
 | `FocusGate` | `AndroidFocusGate` | Requests and gives up audio focus | While wanted |
 | `SessionWatch` | `AndroidSessionWatch` | Media sessions of other apps, and the pause for CarPlay | While wanted |
 | `VoiceWatch` | `AndroidVoiceWatch` | Calls, assistant and navigation voices | While wanted |
-| `NetworkWatch` | `AndroidNetworkWatch` | The default network, and each new Wi-Fi | While wanted |
+| `NetworkWatch` | `AndroidNetworkWatch` | The default network, and each new Wi-Fi | While wanted, and a second one while an open screen needs a place |
 | `RadioTimers` | `HandlerTimers` | The timers of the machine | When started |
 | `CarSound` | `AndroidCarSound` | Active music, audio mode, pause key | Only when asked |
 | `EventLog` | `FileEventLog` | The last 64 KB of events | When something happens |
 | `ScheduleSource` | `ScheduleApi` | One day of the schedule | When due |
 | `PictureSource` | `PictureApi` | One programme picture | Main screen open |
+| `PlaceSource` | `PlaceApi` | The approximate place of the internet connection | Screen open, position missing or old |
 | `UpdateSource` | `UpdateApi` | The two files of a release | At a check or download |
 | `ApkInstaller` | `SessionInstaller` | Hands an update to Android | After a tap |
 
@@ -122,7 +123,7 @@ A test puts a fake in its place.
 
 ```text
  ScheduleRepository --+
- CarPosition ---------+
+ CarPosition ---------+        (GPS, or PlaceSearch: the internet)
  Settings (method) ---+--> DetailsReader --> Details
  Clocks --------------+                        |
                                  screens <-----+-----> widgets
@@ -180,7 +181,7 @@ See [features/updates.md](features/updates.md).
 | --- | --- |
 | Playing | Service, player, watches, one count and log line each minute |
 | Waiting for internet, a call or CarPlay music | Service and watches, no player once the wait has begun or 30 muted seconds have passed |
-| Stopped, app open | Schedule and details for the page, a check for updates on Wi-Fi |
+| Stopped, app open | Schedule and details for the page, a check for updates on Wi-Fi, and the GPS and the approximate place if the position is missing or old |
 | Stopped, app closed | Nothing of the app |
 
 Android itself may hold two things for a stopped radio:
@@ -199,7 +200,7 @@ They are listed under [Looks at the sound](features/sound-watching.md#looks-at-t
 | State machine, controller, timers, all callbacks of the edges | Main |
 | Screens, widgets, notification | Main |
 | `ScheduleRepository`, `Updates` and `UsageMeter`: their decisions | Main |
-| Schedule, picture and update: network, files, checksums | `Dispatchers.IO` |
+| Schedule, picture, approximate place and update: network, files, checksums | `Dispatchers.IO` |
 | Licence texts | `Dispatchers.IO` |
 | Event log | One worker of its own, in order |
 | Saved values | DataStore's own worker |
@@ -219,7 +220,7 @@ Everything lies in the app's private storage, and Android's backup is off.
 | The driver's choices | DataStore `settings` | Until changed |
 | "Wanted", and the last boot that was handled | DataStore `radio` | Overwritten |
 | Data of this month | DataStore `usage` | Starts again each month |
-| Last position, rounded to 0.01 degrees, and its time | DataStore `position` | Overwritten |
+| Last position, rounded to 0.01 degrees, its time, and for an approximate one its mark and city | DataStore `position` | Overwritten |
 | Last good check, the update found, and the note for an installation | DataStore `update` | Overwritten |
 | Schedule lists as received | `files/schedule/<date>.json` | Until older than yesterday |
 | Event log | `files/events.log` | At most 64 KB, or until cleared |
@@ -236,10 +237,13 @@ See [features/settings-and-storage.md](features/settings-and-storage.md).
 | `stream.radiojar.com`, and where it leads | Relay stream | An ordinary request, partly over plain HTTP |
 | `api.misrquran.gov.eg` | Schedule | A date |
 | The host named in the schedule | Picture, only while the main screen can be seen | An ordinary request |
+| `get.geojs.io` | Approximate place when the position is missing or older than a day, only while the screen is open and with the location permission | An ordinary request |
 | `github.com`, `*.githubusercontent.com` | Check for updates, download after a tap | An ordinary request, without a token |
 
 - Every request has the same fixed user agent, `QuranRadio/1.0`, which does not name the device.
 - Plain HTTP is allowed only for `radiojar.com` and its subdomains, in `res/xml/network_security.xml`.
+- Each of these servers sees the internet address of the car's connection, as with any website.
+  `get.geojs.io` looks that address up and answers with a rough place, but it is told nothing else about the car.
 - The position, the settings and the event log never leave the device.
 
 ## Source tree
@@ -265,7 +269,7 @@ See [features/settings-and-storage.md](features/settings-and-storage.md).
 | `radio` | State machine, controller, service, player, network, timers | [radio.md](features/radio.md) |
 | `audio` | Focus, sessions, voices, steady volume | [sound-watching.md](features/sound-watching.md) |
 | `schedule`, `picture`, `details` | Programmes, Cairo time, picture, details of the moment | [schedule-and-details.md](features/schedule-and-details.md) |
-| `prayer`, `widget` | Prayer times, position, three widgets, one alarm | [prayer-times-and-widgets.md](features/prayer-times-and-widgets.md) |
+| `prayer`, `widget` | Prayer times, position from the GPS or the internet connection, three widgets, one alarm | [prayer-times-and-widgets.md](features/prayer-times-and-widgets.md) |
 | `ui`, `text` | Pages, dial, colours, all texts | [screens.md](features/screens.md) |
 | `boot` | One start for each boot | [start-with-the-car.md](features/start-with-the-car.md) |
 | `update` | Check, download, installation | [updates.md](features/updates.md) |

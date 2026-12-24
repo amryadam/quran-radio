@@ -26,6 +26,9 @@ import app.quranradio.picture.PictureApi
 import app.quranradio.picture.PictureSource
 import app.quranradio.picture.PictureStore
 import app.quranradio.prayer.CarPosition
+import app.quranradio.prayer.PlaceApi
+import app.quranradio.prayer.PlaceSearch
+import app.quranradio.prayer.PlaceSource
 import app.quranradio.radio.AndroidNetworkWatch
 import app.quranradio.radio.HandlerTimers
 import app.quranradio.radio.Media3StreamPlayer
@@ -43,6 +46,7 @@ import app.quranradio.schedule.StoredScheduleRepository
 import app.quranradio.settings.Settings
 import app.quranradio.storage.savedValues
 import app.quranradio.text.RadioTexts
+import app.quranradio.ui.MainActivity
 import app.quranradio.update.ApkCheck
 import app.quranradio.update.SessionInstaller
 import app.quranradio.update.UpdateApi
@@ -86,6 +90,7 @@ class AppGraph(
     testPlayer: StreamPlayer? = null,
     testSchedule: ScheduleSource? = null,
     testPictures: PictureSource? = null,
+    testPlaces: PlaceSource? = null,
     testUpdates: UpdateSource? = null,
     updateRepository: String = BuildConfig.UPDATE_REPOSITORY,
 ) {
@@ -106,7 +111,15 @@ class AppGraph(
     val usage = StoredUsageMeter(savedValues(context, "usage"), scope, clocks.elapsedMs) {
         if (clockIsSet()) YearMonth.now(clocks.zone()) else null
     }
-    val position = CarPosition(context, savedValues(context, "position"), scope, handler, clocks.now)
+    private val places = PlaceSearch(
+        source = testPlaces ?: PlaceApi(usage::addBytes),
+        network = { AndroidNetworkWatch(connectivity, handler, onWifi = {}, it) },
+        scope = scope,
+        now = clocks.now,
+        zone = clocks.zone,
+        log = log,
+    )
+    val position = CarPosition(context, savedValues(context, "position"), scope, handler, places, clocks.now)
     val schedule: ScheduleRepository = StoredScheduleRepository(
         folder = File(files, "schedule"),
         source = testSchedule ?: ScheduleApi(usage::addBytes),
@@ -142,6 +155,7 @@ class AppGraph(
         elapsedMs = clocks.elapsedMs,
         log = log,
         withoutRadio = ::checkOnceOnWifi,
+        showScreen = ::showScreen,
         startRadio = { RadioService.play(context, StartKind.AUTOMATIC) },
     )
 
@@ -177,6 +191,23 @@ class AppGraph(
     /** While the radio does not run, nobody here hears of Wi-Fi, so Android runs the job: at once if it is there. */
     private fun checkOnceOnWifi() {
         if (updates != null && !updates.checkedSinceBoot()) updateSchedule.once()
+    }
+
+    /**
+     * While a car starts, its home screen and other apps still open their own pages, so this looks again for a while.
+     * Newer Android lets no app open a page like this. Then only the sound starts.
+     */
+    private fun showScreen() {
+        scope.launch {
+            repeat(SCREEN_LOOKS) {
+                if (!screenOpen.value) {
+                    context.startActivity(
+                        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                delay(SCREEN_LOOK_MS)
+            }
+        }
     }
 
     private lateinit var loading: Job
@@ -317,4 +348,9 @@ class AppGraph(
     private fun clockIsSet() = !clocks.now().atZone(clocks.zone()).toLocalDate().isBefore(buildDay)
 
     private fun until(at: Instant): Long = Duration.between(clocks.now(), at).toMillis().coerceAtLeast(1_000)
+
+    private companion object {
+        const val SCREEN_LOOKS = 4
+        const val SCREEN_LOOK_MS = 4_000L
+    }
 }

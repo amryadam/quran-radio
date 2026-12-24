@@ -56,8 +56,8 @@ On 24 December, while this spec was being written:
 | Other audio | The radio learns about it through Android's formal ways, with no change to DiPlay |
 | Notification access | The radio gets it in the car |
 | One radio | DiPlay's built-in radio and widget go away |
-| Car start | The radio starts by itself with the car, in the background. Its screen never opens by itself |
-| After CarPlay music | The radio comes back by itself |
+| Car start | The radio starts by itself with the car, and its screen comes to the front. This replaces the first decision, a start in the background |
+| After CarPlay music | The radio comes back by itself and at once. It goes on loading from the internet during the pause |
 | Light and dark | There is a light mode, and it changes with the car. The car changes by itself, also in tunnels |
 | Practice | Follow Android's best practices with the newest versions, checked against several sources |
 | Resources | The app is light and fast, and uses nothing it does not need |
@@ -75,9 +75,9 @@ Everything else in this spec is our assumption.
 
 | # | We assumed | If the answer is no |
 |---|---|---|
-| 1 | The radio waits for 5 quiet seconds after CarPlay music before it comes back. It does not come back after another app, such as the car's own FM radio, because Android does not always say when that app has ended. | The wait changes, or a rule for other apps must be designed with a guard against unexpected sound. |
+| 1 | The radio waits for half a quiet second after CarPlay music before it comes back. It does not come back after another app, such as the car's own FM radio, because Android does not always say when that app has ended. | The wait changes, or a rule for other apps must be designed with a guard against unexpected sound. |
 | 2 | Programme details come from the schedule the broadcaster's own site uses, which is not a documented public service. | The app shows no programme, next programme or daily list. The date, prayer times, live state and data use remain. |
-| 3 | Prayer times use the car's GPS position, kept on the device. | The app shows no prayer times, and the location permission is removed. |
+| 3 | Prayer times use the car's GPS position, or else the approximate place of its internet connection. Both are kept on the device. | The app shows no prayer times, and the location permission is removed. |
 | 4 | Cairo is the only station. | A station list, a station picker and a schedule source for each station must be designed. |
 | 5 | There are three widgets: "Play" (2x1), "On air" (4x2) and "Prayer times" (4x2). | The widget list changes. The rest of the app does not. |
 | 6 | The main screen shows the broadcaster's picture of the programme. It is loaded only while that screen is open. | The picture is left out, and the text takes its place. |
@@ -299,7 +299,8 @@ A smaller cut of them would save about 0.1 MB, but the OFL then asks for another
   It only moves where media keys go.
   This is not yet tested in the car.
 - When CarPlay music really plays, the radio falls silent and waits.
-  It comes back by itself after 5 quiet seconds, and only if Android reports no active music from anybody.
+  It comes back by itself after half a quiet second.
+  It asks for active music only when DiPlay's session is gone, because DiPlay's silent track stays open for about 6 s after the music.
 - Navigation prompts, Siri and calls that take no focus are seen through the playback callback, which needs no permission.
 
 Without notification access:
@@ -359,8 +360,7 @@ This app cannot stop DiPlay's old radio.
 
 **Answer: the radio starts once per boot, waits for internet without polling, and never takes the sound from something that is already playing.**
 
-- The radio starts in the background.
-  Its screen never opens by itself.
+- The radio starts by itself, and its main screen comes to the front.
 - Three boot triggers are used because the car's firmware may block one of them.
 - Late internet costs only a network callback, with no time limit.
 - Retries go on for as long as the radio is wanted, with at most 20 seconds between two rounds while there is a network.
@@ -392,6 +392,7 @@ Objects are connected by hand in the `Application` class; there is no dependency
 | `CairoTime` | Converts between Cairo wall time and real time with its own rule. |
 | `PrayerCalculator` | Calculates prayer times on the device. |
 | `CarPosition` | Gets and keeps the last position. |
+| `PlaceSearch` | Asks for the approximate place of the internet connection, for a car without GPS. |
 | `UsageMeter` | Counts listening time and data. |
 | `PictureStore` | Loads, shrinks and keeps the picture of a programme. |
 | `WidgetPublisher` | Draws the three widgets when something shown changes. |
@@ -424,6 +425,7 @@ data class RadioState(
     val gate: Gate,                     // what a start is waiting for
     val player: PlayerPhase,
     val source: StreamSource,
+    val held: Boolean,                  // the stream is kept ready without a sound, and `player` is IDLE
     val failedRounds: Int,
     val otherStreamTried: Boolean,      // in this round
     val sessions: SessionSnapshot,
@@ -434,7 +436,8 @@ data class RadioState(
     val afterCarPlay: Boolean,          // gave way to CarPlay music and has not come back yet
     val guidanceIgnored: Boolean,       // a guidance player that is open but taken as silent
     val lossAtMs: Long?,
-    val carPlayPlayedSinceLoss: Boolean, // DiPlay's session was playing at some time after the loss
+    val trackSinceLoss: Boolean,        // another player of music was open at some time after the loss
+    val waitsForTrack: Boolean,         // CarPlay sounds without saying so, until no such player is open
     val reclaimTimesMs: List<Long>,     // automatic reclaims in the last 10 minutes
     val resumeAfterCarPlay: Boolean,    // the driver's setting
     val pauseFailed: Boolean,           // CarPlay did not pause when the driver tapped Play
@@ -500,6 +503,7 @@ enum class FocusChange { GAIN, LOSS, LOSS_TRANSIENT, LOSS_TRANSIENT_CAN_DUCK }
 sealed interface RadioAction {
     data class Connect(val source: StreamSource) : RadioAction
     data class SetMuted(val muted: Boolean) : RadioAction
+    data object Hold : RadioAction             // loads the official stream without a sound, so that Connect sounds at once
     data object Disconnect : RadioAction
     data object RequestFocus : RadioAction
     data object AbandonFocus : RadioAction
@@ -530,6 +534,7 @@ class RadioController {
 interface StreamPlayer {
     fun connect(source: StreamSource)
     fun setMuted(muted: Boolean)
+    fun hold()                          // loads the official stream without a sound, until connect() or disconnect()
     fun disconnect()
 }
 
@@ -702,10 +707,10 @@ The radio's own session and player are never counted.
 | Timer | Length | Purpose |
 |---|---|---|
 | `LOSS_CHECK` | 3 s | After a loss, how long the radio waits before it judges who plays |
-| `QUIET` | 5 s | How long all must be quiet after CarPlay music before the radio comes back |
+| `QUIET` | 0.5 s | How long all must be quiet after CarPlay music before the radio comes back. After a call its 5 s count |
 | `CARPLAY_PAUSE` | 3 s | How long to wait for CarPlay music to pause after the driver taps Play |
 | `GUIDANCE_LIMIT` | 30 s | A navigation voice open longer than this is taken as an open but silent stream |
-| `MUTE_LIMIT` | 30 s | A muted player disconnects after this to save data |
+| `MUTE_LIMIT` | 30 s | A muted player pauses after this, and the stream is only kept ready |
 | `STALL` | 20 s, and 8 s for the relay | Connecting or buffering longer than this counts as a stream failure. The relay gets less, because the official stream is tried again only after it |
 | `RETRY` | 2, 4, 8, 16, then 20 s | Wait after each round in which both streams failed. With the two stall limits the official stream is tried at least every 48 s |
 | `RECOVERY` | 10 s | How long all must be silent before the radio asks for a focus that Android did not give back |
@@ -770,8 +775,8 @@ A return after CarPlay music that had to wait for internet keeps the stricter ru
 | `LOSS` | No access | Mutes at once, then not wanted, `OTHER_APP`. |
 | `LOSS` | Access granted | Mutes at once, enters `CHECKING`, starts the 3 s check. |
 | `LOSS_CHECK` ends | All three: DiPlay's session appeared from 3 s before to 3 s after the loss, no session of any app is playing, fewer than 3 reclaims in the last 10 minutes | Requests focus again and goes on. If a call or Siri sounds, or the audio mode is not normal, it asks after that ends. |
-| `LOSS_CHECK` ends | DiPlay's session is playing | Yields, see [After CarPlay music](#after-carplay-music). |
-| `LOSS_CHECK` ends | The first row does not apply, DiPlay's session played at some time since the loss, and no other app's session is playing | Yields too. The music took the focus and was paused again, by the driver or by a call. |
+| `LOSS` | DiPlay's session is playing, or begins to while the radio judges | Yields at once, without waiting for the 3 s, see [After CarPlay music](#after-carplay-music). |
+| `LOSS_CHECK` ends | DiPlay's session is there and does not play, another player of music was open since the loss, and no other app's session is playing | Yields until that player closes. An app on the phone opened CarPlay's sound. |
 | `LOSS_CHECK` ends | Any other case | Not wanted, `OTHER_APP`. |
 
 ### When a gain is missing
@@ -800,7 +805,7 @@ A `LOSS` in that time is handled in the same way.
 ### After CarPlay music
 
 The user wants the radio to come back when CarPlay music ends.
-"Yields" means: disconnect, give up focus, set the gate to `CARPLAY_MUSIC`, and stay wanted with the service and all watches running.
+"Yields" means: keep the stream ready without a sound, give up focus, set the gate to `CARPLAY_MUSIC`, and stay wanted with the service and all watches running.
 
 "Quiet" means all of these together:
 
@@ -808,33 +813,40 @@ The user wants the radio to come back when CarPlay music ends.
 - No other app's session is playing.
 - No call or Siri, and no navigation voice that is not ignored.
 - `AudioManager.getMode()` is `MODE_NORMAL`.
-- `AudioManager.isMusicActive` is false.
-  This is what notices an app that plays without a session, and CarPlay sound while DiPlay's session says "paused".
+- `AudioManager.isMusicActive` is false, or DiPlay's session is there.
+  This is what notices an app that plays without a session.
+  DiPlay's session is believed instead, because its silent track counted as active music for 6 s after a song in the car.
 
-The last two send no event, so they are looked at each time when the 5 s end.
-The radio's own player can never count here: it is closed before the wait begins, and before each such look in the other waits.
+The last two send no event, so they are looked at each time when the 0.5 s end.
+The radio's own player can never count here: it is paused before the wait begins, and before each such look in the other waits.
 
 | Event | Condition | What follows |
 |---|---|---|
 | Yields | The setting "Resume after CarPlay music" is off, or access is missing | Not wanted, `CARPLAY_MUSIC`. No wait. |
-| Yields | The setting is on | `YIELDED`. If all is already quiet, starts the 5 s `QUIET` timer. |
+| Yields | The setting is on | `YIELDED`. If all is already quiet, starts the 0.5 s `QUIET` timer. |
 | Sessions or voices change | `YIELDED`, now quiet | Starts the `QUIET` timer if it is not running. |
 | Sessions or voices change | `YIELDED`, not quiet | Cancels the `QUIET` timer. |
 | `QUIET` ends | `YIELDED`, not online | Leaves the wait without asking for focus. `WAITING_FOR_INTERNET`, and the automatic rule applies when internet comes. |
 | `QUIET` ends | `YIELDED`, online | Asks for a sound check, because the audio mode sends no event on Android 9. |
 | Sound check | `YIELDED`, quiet, mode normal, no active music | Clears the gate and `pauseFailed`, notes `resumedAtMs`, requests focus and connects. |
-| Sound check | `YIELDED`, active music, or the mode was not normal in the last 5 s | Starts the 5 s `QUIET` timer again. |
-| Yields | Focus was lost less than 10 s after `resumedAtMs`, for the 3rd time in 10 minutes | Not wanted, `CARPLAY_MUSIC`. This stops the two apps from taking turns. |
+| Sound check | `YIELDED`, active music without DiPlay's session | Starts the 0.5 s `QUIET` timer again. |
+| Sound check | `YIELDED`, the mode was not normal in the last 5 s | Starts the `QUIET` timer again for the rest of the 5 s. |
+| Yields | Focus was lost less than 10 s after `resumedAtMs`, for the 3rd time in 10 minutes | From now on the `QUIET` timer lasts 30 s, until fewer than 3 are left in the last 10 minutes. The two apps do not take turns all the time, and the radio still comes back. |
+| Yields without a session that plays | An app on the phone opened CarPlay's sound | Waits until no other player with `USAGE_MEDIA` is open. If DiPlay's session plays meanwhile, the ordinary rule holds again. |
 | Request failed after a return | | Not wanted, `OTHER_APP`. |
-| Network lost or found | `YIELDED` | Only `online` changes. |
+| Network lost or found | `YIELDED` | `online` changes. The held stream closes, and loads again with the next network. |
 | Setting switched off | `YIELDED` | Not wanted, `CARPLAY_MUSIC`. |
 | Access taken away | `YIELDED` | Not wanted, `CARPLAY_MUSIC`, because the end of the music can no longer be seen. |
 | Driver taps Stop | `YIELDED` | Same as Stop in any phase. |
 
 - There is no time limit on the wait.
-  It costs only the session and playback callbacks, and one look every 5 s while something sounds that sends no event.
+  It costs the session and playback callbacks, one look every half second while something sounds that sends no event, and the data of the held stream.
+- The held stream uses as much data as playing: about 167 MB an hour, measured in the car.
+  The user asked for it, so that the radio is back at once.
 - During a call the music is paused too, so the mode check matters: it is what keeps the radio out of a call in DiPlay's KX11 call mode, whose usages are hidden.
-- If the driver pauses CarPlay music to have quiet, the radio comes back after 5 seconds.
+- If the driver pauses CarPlay music to have quiet, the radio comes back after half a second.
+- The iPhone reported no pause when a song was skipped in the car, so half a second is enough, as the user wished.
+  It is not 0, because the music also pauses for a call or Siri, and their sound is seen a moment later.
   Stop, "Stay stopped" or the setting prevents that.
 - The radio does not come back after another app, because an app without a media session gives no sign when it ends.
   **Assumption**
@@ -875,9 +887,10 @@ Without a network nothing is tried and nothing is asked.
 
 | Event | Condition | What follows |
 |---|---|---|
-| Muted for 30 s | | Disconnects to save data. Still wanted. Focus is not given up. |
+| Muted for 30 s | The official stream | Pauses the player and keeps the stream ready. Still wanted. Focus is not given up. |
+| Muted for 30 s | The relay | Disconnects, because the relay cannot move on to the live sound. Still wanted. |
 | Mute reasons end | Before 30 s | Unmutes. The sound is live at once. |
-| Mute reasons end | After 30 s | Connects again. |
+| Mute reasons end | After 30 s | Goes on with the held stream, at once. The relay's place is taken by a new connection to the official stream. |
 | Driver taps Stop | Any phase | Disconnects, gives up focus, saves "not wanted", stops all watches, ends the service. |
 | Gives way (`GAVE_WAY`) | | Same as Stop, but the reason is kept for the screen and widgets. It never resumes by itself. Yielding is different, see [After CarPlay music](#after-carplay-music). |
 | Process restarted by Android | Saved "wanted" is from this boot | Automatic start, so it does not take sound from another app. During CarPlay music it yields again. |
@@ -1035,14 +1048,14 @@ A connection of this listener is never used as a boot trigger.
 | Limit | Effect |
 |---|---|
 | DiPlay's own setting that switches off media-key focus is turned on | CarPlay music starts without a focus loss, and both sound. That setting must stay off, which is its default. |
-| The iPhone opens a media stream again, long after CarPlay connected, and plays nothing | DiPlay asks for focus again. Android does not say who asked, so the radio takes it for another app and stops. One tap brings it back. |
+| The iPhone opens a media stream again, long after CarPlay connected, and plays nothing | DiPlay asks for focus again, and its session says nothing. The radio is silent until that stream closes, and then comes back by itself. In the car Twitter did this for 56 s. One tap brings the radio back earlier. |
 | The car's firmware sends no gain after a call that took focus for a while | The radio asks again after 10 silent seconds, see [When a gain is missing](#when-a-gain-is-missing). |
 | A phone rings for more than 30 s, and its ringtone arrives as a navigation voice | The radio plays over the rest of the ringing. It is silent again when the call is taken. |
 | DiPlay's setting "Calls through the media output (experimental)" is on | A call then looks like CarPlay music, and the radio may come back during it. The setting must stay off. |
 | DiPlay's navigation audio channel is not 0 | Prompts no longer show themselves as navigation voices, and may sound over the radio. The channel must stay 0. |
 | The car's own FM radio or another source goes past Android's mixer | Android does not report it as active music, so the radio can come back over it. Whether this car does so is unknown, see car check 7. |
-| CarPlay sends silent sound all the time | Android reports active music, and after CarPlay music the radio waits until the driver taps Play. See car check 7. |
-| DiPlay has a silent session when the radio starts with the car | Active music is not asked then, because the open but silent CarPlay track counts as music. An app that plays without a session is not noticed by this one start. |
+| CarPlay sends silent sound all the time | Android reports active music. The radio does not ask for it while DiPlay's session is there, so it comes back all the same. |
+| DiPlay has a silent session when the radio starts with the car or waits for the end of CarPlay music | Active music is not asked then, because the open but silent CarPlay track counts as music. An app that plays without a session is not noticed, and the radio can sound over it. |
 | CarPlay connects and takes the focus without music | The radio takes it back after 3 s without asking for active music, because its own muted player and the silent CarPlay track both count. |
 | The car is switched off and its computer stays on | The radio plays on, or goes on waiting. There is no rule yet, see [Open points](#open-points-only-the-user-can-settle) and car check 21. |
 | An app plays without focus and without a media session | The radio does not notice it while it plays itself. It is noticed as active music before any start or return by itself, apart from the two cases above. |
@@ -1070,7 +1083,9 @@ enum class StreamSource(val url: String) {
 
 - Always start from the two addresses above.
   The addresses they lead to carry short-lived tokens and must never be saved, logged or written in code.
-- Turn the video track off in the player.
+- Turn the video track off in the player, and the track for data beside the sound.
+  Media3 wakes up 100 times a second for the second one, and nobody reads it.
+- Fix the speed at 1, so that a recitation is never stretched to follow the live sound.
 - Allow redirects from HTTPS to HTTP in the player's data source, because the relay needs it.
 - Allow plain HTTP for `radiojar.com` and its subdomains only.
 - Set the fixed name `QuranRadio/1.0` as the user agent for all requests.
@@ -1081,10 +1096,14 @@ enum class StreamSource(val url: String) {
 - Keep 15 to 30 s of sound in memory.
 - While the player plays, use Media3's network wake mode.
   Release it at disconnect.
+- While the stream is held, the player is paused and goes on loading.
+  Every 10 s, and once more at the return, it moves to the live sound, which is already loaded.
+  After a failure it tries again.
 
 ```kotlin
 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+    .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
     .build()
 ```
 
@@ -1122,7 +1141,9 @@ The user's web version already solves this, and its numbers are reused as a Kotl
 They are 0.6 times the reduction at full scale.
 
 All channels get the same gain.
-When steady volume is off, the processor passes the sound through unchanged.
+The gain is worked out for every frame, with one logarithm and one power from small tables instead of two of each from the maths library.
+The samples are read and written in bulk, and no array is created while the radio plays, unless a larger buffer arrives.
+When steady volume is off, the processor passes the sound through unchanged, in one bulk copy.
 The switch works while the radio plays.
 
 ## Programme schedule
@@ -1326,8 +1347,34 @@ The app turns the results into the car's local time.
   This does not switch the GPS on.
 - **Assumption:** if the kept position is older than 24 hours and the screen is open, the app asks GPS for one new position and waits at most 60 seconds.
 - **Assumption:** the kept position is rounded to 0.01 degrees, about 1 km, which is close enough for prayer times.
-- "About" shows when the position was last updated.
+- The user reported on 24 December that the car has no GPS.
+  So the open screen asks at the same time for the approximate place of the internet address, under the same permission and the same 24 hours.
+- A position from the GPS always replaces an approximate one.
+  An approximate one replaces only a GPS position that is older than 24 hours.
+- The answer is refused if its numbers are not a real place, if it may be wrong by more than 100 km, or if its time zone has another UTC offset now than the car's zone.
+  A phone abroad or a VPN gives a place far away, and wrong prayer times are worse than none.
+- After a failure the app asks again only at the next opening of the screen, or when internet comes back while it is open.
+- "About" shows when the position was last updated, and for an approximate one that it comes from the internet connection, with the city.
 - The position never leaves the device.
+  The service sees the internet address, as every server does.
+
+```http
+GET /v1/ip/geo.json HTTP/1.1
+Host: get.geojs.io
+User-Agent: QuranRadio/1.0
+```
+
+The parts of the answer that the app reads:
+
+```json
+{
+  "city": "Riyadh",
+  "latitude": "24.7136",
+  "longitude": "46.6753",
+  "accuracy": 20,
+  "timezone": "Asia/Riyadh"
+}
+```
 
 ## Look
 
@@ -1393,8 +1440,11 @@ The user reports that the car changes between light and dark by itself, also in 
 
 - One main screen, plus the programme list, the settings and "About".
 - Written in Compose, for 1920x720 landscape first, with the car's system bar on the left.
-- The screen density is unknown.
-  The main screen must fit without scrolling from 360 dp in height.
+- The car reports `w1760dp h656dp 160dpi`: the app's window is 1760 x 656 dp without the system bars, at density 1.
+- Buttons, letters and the picture keep the sizes of this document in every window, and the space between them grows.
+  A trial with everything 1.37 times larger was too large for the user.
+- The large button, the picture and the texts beside them start on one line, and the button and the picture end on one line.
+- The main screen must fit without scrolling from 360 dp in height.
 - **Assumption:** in a window narrower than 600 dp everything stacks and scrolls.
 - Every target is at least 76 dp high and wide.
   Two targets are 23 dp apart, and the rows of the settings 16 dp, see [Exceptions](#exceptions-with-their-reasons).
@@ -1453,7 +1503,7 @@ The schedule stands on a scale like that of an old radio.
 |---|---|
 | 1 | The lines of the description |
 | 2 | The Gregorian date, then the Hijri date |
-| 3 | The picture gets smaller, and goes below 160 dp in width |
+| 3 | The picture loses its sides but not its height, and goes below 160 dp in width |
 | Below 440 dp in height | Smaller gaps, one line of titles on the dial, and "Stay stopped" beside Play |
 | Never | The large button, the state, the title and the needle |
 
@@ -1499,7 +1549,7 @@ Two columns of rows, or one column below 600 dp in width.
 
 - One large card with the version, and with the update as described in [Updates](#updates).
 - "Event log": show, clear.
-- "Sources and licences": where sound and schedule come from, that the app is unofficial, the licence and that there is no warranty, the address of the source code, and every licence text.
+- "Sources and licences": where sound, schedule and the approximate place come from, that the app is unofficial, the licence and that there is no warranty, the address of the source code, and every licence text.
   All of it works without internet.
 - The note on the Hijri date, and the time of the last position.
 
@@ -1771,6 +1821,9 @@ Small widgets say these states in fewer words:
 | Also inside: AndroidX, Media3, Kotlin, coroutines, kotlinx-datetime, Okio, Guava and JSpecify (Apache 2.0), adhan2 (MIT), Protocol Buffers (BSD), IBM Plex Sans Arabic (OFL 1.1) | يحتوي أيضًا على: AndroidX وMedia3 وKotlin وcoroutines وkotlinx-datetime وOkio وGuava وJSpecify (Apache 2.0)، وadhan2 (MIT)، وProtocol Buffers (BSD)، وIBM Plex Sans Arabic (OFL 1.1) |
 | Sources and licences | المصادر والتراخيص |
 | Last position: %1$s | آخر تحديد للموقع: %1$s |
+| Last position: %1$s. Approximate, from the internet connection | آخر تحديد للموقع: %1$s. موقع تقريبي من اتصال الإنترنت |
+| Last position: %1$s, near %2$s. Approximate, from the internet connection | آخر تحديد للموقع: %1$s، قرب %2$s. موقع تقريبي من اتصال الإنترنت |
+| Approximate position from the internet connection: geojs.io. It sees the internet address, as every website does | الموقع التقريبي من اتصال الإنترنت: geojs.io. ترى هذه الخدمة عنوان الإنترنت كما يراه أي موقع |
 | %1$s MB | %1$s م.ب |
 | %1$s GB | %1$s غ.ب |
 
@@ -1819,8 +1872,10 @@ When the car does not allow it, the card also says: Allow this app to install in
 | The widgets' own update after unlock | Android 9 sends it to every app with a placed widget |
 
 The first trigger wins, and the radio starts by itself at most once per boot.
-The user confirmed: it starts in the background, and the app's screen never opens by itself.
-The car's own screen or CarPlay stays in front.
+The user first wanted a start in the background, and changed this after the first drive: the app's screen comes to the front.
+While the car starts, other apps still open their pages, so the app opens its screen at once and looks again after 4, 8 and 12 s.
+After that it never opens by itself.
+From Android 10 on, an app may not open a page from the background, and only the sound starts.
 
 ### Rules
 
@@ -1831,7 +1886,7 @@ The car's own screen or CarPlay stays in front.
 3. Hold the boot broadcast for at most 5 seconds.
 4. Compare `Settings.Global.BOOT_COUNT` with the saved value.
    If they are equal, this boot was already handled.
-5. Save the boot count, then send an automatic start.
+5. Save the boot count, open the main screen, then send an automatic start.
 6. If the boot count cannot be read, only the first trigger in this process counts.
 
 Rule 1 needs normal storage, so it is checked after the unlock in rule 2.
@@ -2103,7 +2158,7 @@ Everything that can fail comes before the tag, because a public tag cannot be ta
 | Settings | DataStore, file `settings` | Until changed |
 | "Wanted" with the boot count, and the last boot handled | DataStore, file `radio` | Overwritten |
 | Data used this month | DataStore, file `usage` | Reset each month |
-| Rounded position and its time | DataStore, file `position` | Overwritten |
+| Rounded position and its time, and for an approximate one its mark and city | DataStore, file `position` | Overwritten |
 | Schedule lists as received | `files/schedule/<date>.json` | Until older than yesterday |
 | Pictures of programmes | Cache folder, at most 8 MB | Until pushed out or the car clears the cache |
 | Last check for updates, and the note for a restart | DataStore, file `update` | Overwritten |
@@ -2131,7 +2186,7 @@ Android backup is off, so none of this is copied to a cloud account.
 Sound: mode 0, music true, call or assistant false, guidance false, CarPlay present, not playing, other app playing false
 ```
 
-- It never holds an address, a token, a title or the position.
+- It never holds an address, a token, a title, the position or a city.
 - It is written when something happens, and once a minute while the radio plays: "Still playing, 42 min, 111 MB".
 
 ### What leaves the device
@@ -2142,6 +2197,7 @@ Sound: mode 0, music true, call or assistant false, guidance false, CarPlay pres
 | `radiojar.com` | Relay stream | An ordinary request, partly over plain HTTP |
 | `api.misrquran.gov.eg` | Schedule | A date |
 | The host named in the schedule | Picture of the programme, only while the main screen is open | An ordinary request |
+| `get.geojs.io` | Approximate place of the internet connection, only while the screen is open and with the location permission | An ordinary request |
 | `github.com`, `*.githubusercontent.com` | Check for updates and download | An ordinary request, without a token |
 
 Each of them sees the internet address of the car's connection, as with any website.
@@ -2251,8 +2307,8 @@ githubRepository=amryadam/quran-radio
 |---|---|
 | State machine | Plain JUnit tests with a fake clock, at least one for each row of every table in [State machine](#state-machine) |
 | Silent CarPlay connection | Loss, then DiPlay's session appears paused: the radio goes on after 3 s. The same with the session appearing up to 3 s before the loss |
-| CarPlay music | Loss, then DiPlay's session is playing: yields, and comes back 5 s after the music ends |
-| Return after CarPlay music | A new song within 5 s, a call, Siri, a prompt, another app, active music without a session, or an audio mode that was not normal in the last 5 s each hold it back. Three short returns end in `GAVE_WAY`. Setting off, access lost and Stop each end the wait |
+| CarPlay music | Loss, then DiPlay's session is playing: yields, and comes back 0.5 s after the music ends, with the stream that was kept ready |
+| Return after CarPlay music | A new song within 0.5 s, a call, Siri, a prompt, another app, active music without a session, or an audio mode that was not normal in the last 5 s each hold it back. After three short returns the wait is 30 s. An app on the phone that the session does not show is waited for until its player closes. Setting off, access lost and Stop each end the wait |
 | No fighting | Three reclaims in 10 minutes succeed. The 4th loss must end in `GAVE_WAY` |
 | No gain | Firmware that never gives the focus back, a long call, a call with pauses, directions in between, a refusal, a tap on Play |
 | Random histories | 6,000 of them with random music, modes, voices and sessions. The radio never sounds, starts or returns while a call or other sound is there, and always comes back once all is quiet, without any gain. The two exceptions are in [Limits that remain](#limits-that-remain) |
@@ -2263,11 +2319,12 @@ githubRepository=amryadam/quran-radio
 | Schedule parser | An invented full day of 127 programmes with the shape of a real one, and an empty day |
 | Schedule parser, bad input | Missing, blank and `"null"` text, CRLF, wrong times, overlap, wrong day, broken JSON |
 | Prayer times | The check below |
+| Approximate place | Broken and hostile answers, another time zone, a late answer, lost internet, and which position wins |
 | Hijri date | 24 December 2026 is 15 Rajab 1448, and 8 February 2027 is 1 Ramadan 1448 |
-| Steady volume | Generated tones: quiet is raised, loud is lowered, silence stays unchanged, nothing exceeds full scale |
+| Steady volume | Generated tones: quiet is raised, loud is lowered, silence stays unchanged, nothing exceeds full scale. Every sample is within 0.01 dB and one 16-bit step of the plain formula, at 44.1 and 48 kHz, mono and stereo, with buffers of any size |
 | Boot rules, storage | Robolectric with API 28 |
 | Widgets | All three laid out as the home screen does it, in each size, both languages, every state and all twelve Hijri months: no letter is cut |
-| No screen at boot | No boot path opens an activity |
+| Screen at boot | It opens once per boot, again at 4, 8 and 12 s if it is not in front, and never later. With "Start with the car" off it stays closed |
 | Saved values | A slow disk, a full disk and a broken file. Nothing is decided before the values are loaded |
 | Main thread | `StrictMode` finds no disk or network use there |
 | Stopped radio | No callback, timer, alarm, job or position request is left |
@@ -2317,13 +2374,13 @@ None of these was done for this spec.
 | 4 | The prompt track stops after each prompt | The radio is silent for 30 s once, and later prompts sound over it. |
 | 5 | Calls and Siri make the radio silent, the radio comes back after them, and Android's audio mode is normal when there is no call. The phone also rings for more than 30 s, once during directions | Find out what the firmware reports, and add a rule. If a ringtone cannot be told from a prompt, the 30 s become longer. |
 | 6 | Asking DiPlay's session to pause stops CarPlay music within 3 s | The driver sees "Pause CarPlay music first". |
-| 7 | The radio comes back after CarPlay music ends, not between songs, and not during a call or Siri. It waits for the car's own FM radio, and silent CarPlay sound does not keep it waiting for ever. Read from the lines `Sound:` in the event log | Change the 5 s, or switch the setting off. FM that Android cannot hear must be a known limit. |
+| 7 | The radio comes back after CarPlay music ends, not between songs, and not during a call or Siri. It waits for the car's own FM radio, and silent CarPlay sound does not keep it waiting for ever. Read from the lines `Sound:` in the event log | Change the 0.5 s, or switch the setting off. FM that Android cannot hear must be a known limit. |
 | 8 | Which boot trigger arrives, and whether the car boots or sleeps between drives | The driver starts the radio with the widget. |
 | 9 | The relay really delivers sound | The official stream is the only source. |
 | 10 | The schedule loads over the car's connection | No programme details, or only the saved ones. |
 | 11 | The three widgets show and resize in the home screen app, the countdown runs with the radio stopped, and the prayer widget is right after midnight | Adjust the layouts or sizes. |
-| 12 | Screen density, text size and touch size | Adjust the layout. |
-| 13 | GPS position and Hijri date work on this firmware | That detail is hidden. |
+| 12 | Text size and touch size on the real screen. Its size and density are known: 1760 x 656 dp at 160 dpi | Adjust the layout. |
+| 13 | GPS position and Hijri date work on this firmware. The car has no GPS, so the approximate place must give prayer times | That detail is hidden. |
 | 14 | A long drive, watching for the freeze | Read the event log, look for missing minutes, then switch off "Start with the car" and compare. |
 | 15 | The app and the widgets follow the car between day and night. Through a tunnel once with the app open and once with the widgets, sound on | The driver chooses "Light" or "Dark". |
 | 16 | The picture of the programme loads, and only on the main screen | The space stays free for the text. |
@@ -2389,7 +2446,7 @@ None of these was done for this spec.
 - Whether the schedule answers over the car's connection, and how long it will stay available in this form.
 - Whether the car boots or sleeps between drives, and how long its computer stays on after the car is switched off.
 - Whether a ringtone arrives as a navigation voice, whether Android hears the car's own FM radio, and whether CarPlay sends silent sound all the time.
-- The home screen's cell sizes and the screen's density.
+- The home screen's cell sizes.
 - Whether the car's day and night reach apps as `uiMode`, and whether its home screen then draws the widgets again.
 - Whether the car lets an app install another one, and whether it runs background jobs.
 - How much memory and processor time the app uses in the car.
@@ -2411,11 +2468,11 @@ None needs an answer before the work starts.
 | The saved "wanted" state can be left from an earlier drive | It is valid only for the same boot |
 | A stream that starts and fails at once would be tried without a pause | The failure count resets only after 30 s of play |
 | Browser compressors add gain that the web numbers do not list | The gain is written out: 11.0 dB and 1.1 dB |
-| The user wants the radio back after CarPlay music, but gave no details | 5 quiet seconds, never during a call, a guard against taking turns, a setting, and no return after other apps |
+| The user wants the radio back after CarPlay music, but gave no details | Half a quiet second, never during a call, a guard against taking turns, a setting, and no return after other apps |
 | Android may never say that a short interruption is over | Ask again after 10 silent seconds, always |
 | A call that only the audio mode shows has no end that Android reports | It is over when the mode was normal for 5 s |
 | No Asr rule was given | Standard Asr |
-| No rule for when the position is refreshed | Last known position, and one GPS request at most when the screen is open |
+| No rule for when the position is refreshed | Last known position, and one request to the GPS and one for the approximate place when the screen opens |
 | The schedule was loaded only while the radio is wanted | Opening the screen also loads it |
 | No retry times for the schedule | 1, 5, 15, then 60 minutes |
 | A 76 dp button may not fit a widget one cell high | The whole compact widget is the button |

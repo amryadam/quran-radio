@@ -118,8 +118,8 @@ class InvariantTest {
 
     /**
      * Every request that a tap did not make directly, judged by what is really heard at that moment.
-     * Active music does not count in two cases: while DiPlay's silent session is there at a first start,
-     * and when the radio takes the sound back 3 s after a silent connection, because it hears itself.
+     * Active music does not count in two cases: while DiPlay's session is there and says "paused", because its silent
+     * track stays open, and when the radio takes the sound back 3 s after a silent connection, because it hears itself.
      */
     private fun FakeRadio.assertNobodyElseIsHeard(seed: Int, listener: Listener) {
         onRequest = { before, now ->
@@ -137,9 +137,9 @@ class InvariantTest {
                 val sessions = now.sessions
                 assertFalse("a session, $say", sessions.access && (sessions.carPlayPlaying || sessions.otherPlaying))
                 if (!reclaims) assertFalse("directions, $say", now.guidanceMutes)
-                val firstStart = before.focus == Focus.NONE && !before.afterCarPlay
+                if (now.waitsForTrack) assertFalse("an app on the phone, $say", now.voice.media)
                 val silentCarPlay = sessions.access && sessions.carPlayPresent
-                if (!reclaims && !(firstStart && silentCarPlay)) assertFalse("music, $say", musicActive)
+                if (!reclaims && !silentCarPlay) assertFalse("music, $say", musicActive)
             }
         }
     }
@@ -150,6 +150,8 @@ class InvariantTest {
             assertTrue("seed $seed", !state.muted && state.gate == Gate.NONE && state.wanted && state.online)
         }
         if (!state.wanted) assertTrue("seed $seed: ${timers}", timers.isEmpty())
+        if (state.held) assertEquals("seed $seed: a stream kept ready has no open player", PlayerPhase.IDLE, state.player)
+        assertEquals("seed $seed: $state", state.held && state.online, ready)
     }
 
     @Test fun neverSoundsWhenItMayNot() {

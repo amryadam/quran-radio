@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.text.format.DateFormat
 import app.quranradio.R
 import app.quranradio.details.Prayer
+import app.quranradio.prayer.Position
 import app.quranradio.prayer.PrayerMethod
 import app.quranradio.radio.EndReason
 import app.quranradio.radio.Phase
@@ -149,6 +150,16 @@ class RadioTexts private constructor(
     /** "in 1 h 42 min" */
     fun timeUntil(from: Instant, to: Instant) =
         format(R.string.time_until, duration(minutes(from, to), R.plurals.minutes_after, R.plurals.hours_after))
+
+    /** The name of the city can be in another script, so it is kept apart from the words around it. */
+    fun lastPosition(position: Position): String {
+        val at = "${shortDate(position.at.atZone(zone).toLocalDate())} ${time(position.at)}"
+        return when {
+            !position.approximate -> format(R.string.last_position, at)
+            position.city == null -> format(R.string.last_place, at)
+            else -> format(R.string.last_place_near, at, "\u2068${position.city}\u2069")
+        }
+    }
 
     fun listening(usage: Usage): String = duration(usage.sessionSeconds / 60)
 
