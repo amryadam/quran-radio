@@ -46,7 +46,9 @@ Each one is enough, and the first one wins.
 - A boot is recognised by Android's `BOOT_COUNT`.
   If it cannot be read, only the first trigger in this process counts.
 - While the user is locked, `BootReceiver` waits for `ACTION_USER_UNLOCKED`.
-  It holds the broadcast for at most 5 s, which keeps the process alive.
+- `BootReceiver` holds its broadcast until the start is done, which keeps the process alive, but for at most 5 s, locked or not.
+  Other apps wait for the end of that broadcast.
+  A slow disk can take longer, and the start then goes on without the broadcast.
 - The update job is set only if updates are on and this boot had no good check yet.
   See [updates.md](updates.md).
 

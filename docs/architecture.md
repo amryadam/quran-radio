@@ -172,6 +172,7 @@ See [features/updates.md](features/updates.md).
   That corrects a state that a killed process left behind.
 - A receiver holds its broadcast with `holdWhile` until its work is done.
   Otherwise Android may end the process too early.
+  `BootReceiver` does the same itself, for at most 5 s.
 
 ### What works when
 
