@@ -3,6 +3,10 @@ package app.quranradio.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Bundle
@@ -10,6 +14,7 @@ import android.provider.Settings
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.os.bundleOf
 import app.quranradio.FakeClocks
 import app.quranradio.R
 import app.quranradio.details.DetailsReader
@@ -35,7 +40,6 @@ import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,6 +135,30 @@ class WidgetTest {
         assertEquals("Stop", low.button())
         assertEquals("13:30  \u2067ب\u2069", wide(playing, 195).line(R.id.widget_next))
         assertNull(wide(playing, WidgetPublisher.TIME_FROM_DP - 1).line(R.id.widget_programme_time))
+    }
+
+    /** The home screen gives the widest and lowest size for landscape, and the narrowest and highest for portrait. */
+    @Test fun theSizeIsTheOneOfTheOrientation() {
+        val title = "حديث المساء عن الكتب"
+        val model = model(playing).copy(programme = title)
+        val publisher = publisher(model)
+        val manager = AppWidgetManager.getInstance(context)
+        val id = shadowOf(manager).createWidget(WideWidget::class.java, R.layout.widget_wide_ltr)
+        fun drawn(orientation: String, vararg sizes: Pair<String, Int>): Pair<String?, String?> {
+            RuntimeEnvironment.setQualifiers("+$orientation")
+            manager.updateAppWidgetOptions(id, bundleOf(*sizes))
+            publisher.redraw()
+            return shadowOf(manager).getViewFor(id).let { it.line(R.id.widget_programme) to it.line(R.id.widget_next) }
+        }
+        val low = arrayOf(OPTION_APPWIDGET_MIN_WIDTH to 250, OPTION_APPWIDGET_MIN_HEIGHT to 110)
+        val high = arrayOf(OPTION_APPWIDGET_MAX_WIDTH to 600, OPTION_APPWIDGET_MAX_HEIGHT to 300)
+        assertEquals("only 250 x 110 is said", "حديث المساء…" to null, drawn("port", *low))
+        assertEquals("600 x 110", title to null, drawn("land", *low, *high))
+        assertEquals("250 x 300", "حديث…" to model.next, drawn("port", *low, *high))
+        val zero = arrayOf(OPTION_APPWIDGET_MAX_WIDTH to 0, OPTION_APPWIDGET_MAX_HEIGHT to 0)
+        listOf("land", "port").forEach {
+            assertEquals("250 x 110 and zeros", "حديث المساء…" to null, drawn(it, *low, *zero))
+        }
     }
 
     @Test fun compactShowsNameStateAndButton() {

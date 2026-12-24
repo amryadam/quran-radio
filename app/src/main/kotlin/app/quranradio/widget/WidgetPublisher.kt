@@ -3,9 +3,14 @@ package app.quranradio.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -48,8 +53,14 @@ class WidgetPublisher(
         val wide = ids(WideWidget::class.java)
         if (compact.isEmpty() && wide.isEmpty()) return
         val model = radio().also { drawnRadio = it }
-        compact.forEach { manager.updateAppWidget(it, framed(compact(model, widthOf(it), heightOf(it)))) }
-        wide.forEach { manager.updateAppWidget(it, framed(wide(model, heightOf(it), widthOf(it)))) }
+        compact.forEach { id ->
+            val (width, height) = sizeOf(id)
+            manager.updateAppWidget(id, framed(compact(model, width, height)))
+        }
+        wide.forEach { id ->
+            val (width, height) = sizeOf(id)
+            manager.updateAppWidget(id, framed(wide(model, height, width)))
+        }
     }
 
     /** The prayer widget must be right while the radio is stopped, so an alarm redraws it at its next change. */
@@ -60,7 +71,8 @@ class WidgetPublisher(
         alarm.plan(model?.changesAt)
         if (model == null) return
         ids.forEach { id ->
-            manager.updateAppWidget(id, framed(prayers(model, widthOf(id), heightOf(id))))
+            val (width, height) = sizeOf(id)
+            manager.updateAppWidget(id, framed(prayers(model, width, height)))
         }
     }
 
@@ -72,12 +84,21 @@ class WidgetPublisher(
 
     private fun ids(provider: Class<*>) = manager.getAppWidgetIds(ComponentName(context, provider))
 
-    /** In dp, or 0 when the home screen does not say. */
-    private fun heightOf(id: Int) =
-        manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-
-    private fun widthOf(id: Int) =
-        manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+    /**
+     * Width and height in dp, each 0 when the home screen does not say it.
+     * It gives the widest and lowest size for landscape, and the narrowest and highest for portrait.
+     */
+    private fun sizeOf(id: Int): Pair<Int, Int> {
+        val options = manager.getAppWidgetOptions(id)
+        fun either(option: String, other: String) = options.getInt(option).takeIf { it > 0 } ?: options.getInt(other)
+        return if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            either(OPTION_APPWIDGET_MAX_WIDTH, OPTION_APPWIDGET_MIN_WIDTH) to
+                either(OPTION_APPWIDGET_MIN_HEIGHT, OPTION_APPWIDGET_MAX_HEIGHT)
+        } else {
+            either(OPTION_APPWIDGET_MIN_WIDTH, OPTION_APPWIDGET_MAX_WIDTH) to
+                either(OPTION_APPWIDGET_MAX_HEIGHT, OPTION_APPWIDGET_MIN_HEIGHT)
+        }
+    }
 
     /** One cell is too small for words beside the button, and half a word helps nobody. Then it is only the button. */
     internal fun compact(model: WidgetModel, widthDp: Int, heightDp: Int): RemoteViews = views(COMPACT, model.look).apply {
