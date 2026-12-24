@@ -44,6 +44,21 @@ class Media3StreamPlayerTest {
         media3.release()
     }
 
+    /** For such a track, which nobody reads, Media3 would wake up 100 times a second. */
+    @Test fun theDataBesideTheSoundIsOff() {
+        val media3 = player.build()
+        assertTrue(C.TRACK_TYPE_METADATA in media3.trackSelectionParameters.disabledTrackTypes)
+        media3.release()
+    }
+
+    @Test fun theVoiceIsNeverStretchedToFollowTheLiveSound() {
+        StreamSource.entries.forEach {
+            val live = player.mediaItem(it).liveConfiguration
+            assertEquals(1f, live.minPlaybackSpeed)
+            assertEquals(1f, live.maxPlaybackSpeed)
+        }
+    }
+
     @Test fun onlyTheOfficialStreamIsHls() {
         val official = player.mediaItem(StreamSource.OFFICIAL).localConfiguration!!
         val relay = player.mediaItem(StreamSource.RELAY).localConfiguration!!

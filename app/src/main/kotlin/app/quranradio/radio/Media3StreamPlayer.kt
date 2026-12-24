@@ -118,6 +118,7 @@ class Media3StreamPlayer(
     internal fun mediaItem(source: StreamSource): MediaItem = MediaItem.Builder()
         .setUri(address(source))
         .setMimeType(if (source == StreamSource.OFFICIAL) MimeTypes.APPLICATION_M3U8 else null)
+        .setLiveConfiguration(NEVER_STRETCHED)
         .build()
 
     internal fun build(): ExoPlayer {
@@ -148,6 +149,7 @@ class Media3StreamPlayer(
                 )
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true) // for this one Media3 wakes up every 10 ms
                     .build()
                 addListener(listener)
             }
@@ -172,6 +174,12 @@ class Media3StreamPlayer(
         const val MIN_BUFFER_MS = 15_000
         const val MAX_BUFFER_MS = 30_000
         const val STAY_LIVE_MS = 10_000L
+
+        /** Media3 could play a little faster or slower to follow the live sound. A recitation keeps its own speed. */
+        val NEVER_STRETCHED: MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()
+            .setMinPlaybackSpeed(1f)
+            .setMaxPlaybackSpeed(1f)
+            .build()
     }
 }
 
