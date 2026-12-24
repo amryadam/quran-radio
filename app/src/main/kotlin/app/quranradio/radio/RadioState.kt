@@ -49,7 +49,6 @@ data class RadioState(
     val afterCarPlay: Boolean = false,        // gave way to CarPlay music and has not come back yet
     val guidanceIgnored: Boolean = false,     // a guidance player that is open but taken as silent
     val lossAtMs: Long? = null,               // set from a loss until focus is held again
-    val carPlayPlayedSinceLoss: Boolean = false, // DiPlay's session was playing at some time after the loss
     val trackSinceLoss: Boolean = false,      // another player of music was open at some time after the loss
     val waitsForTrack: Boolean = false,       // CarPlay sounds without saying so, until no such player is open
     val reclaimTimesMs: List<Long> = emptyList(), // automatic reclaims in the last 10 minutes

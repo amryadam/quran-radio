@@ -315,17 +315,17 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             s = s.copy(
                 focus = Focus.CHECKING,
                 lossAtMs = nowMs,
-                carPlayPlayedSinceLoss = s.sessions.carPlayPlaying,
                 trackSinceLoss = s.voice.media,
             )
         }
-        if (s.sessions.access) {
-            start(Timer.LOSS_CHECK, RadioMachine.LOSS_CHECK_MS)
-        } else {
-            finish(EndReason.OTHER_APP)
+        when {
+            !s.sessions.access -> finish(EndReason.OTHER_APP)
+            s.sessions.carPlayPlaying -> yieldToCarPlay()
+            else -> start(Timer.LOSS_CHECK, RadioMachine.LOSS_CHECK_MS)
         }
     }
 
+    /** CarPlay does not play here, because the radio yields to it at once. */
     private fun judgeLoss() {
         val loss = s.lossAtMs ?: return
         val sessions = s.sessions
@@ -335,7 +335,6 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             sessions.carPlayPresent && appeared != null && appeared in (loss - near)..(loss + near)
         val reclaims = recent(s.reclaimTimesMs)
         when {
-            sessions.carPlayPlaying -> yieldToCarPlay()
             carPlayJustConnected && !sessions.otherPlaying && reclaims.size < RadioMachine.MAX_RECLAIMS -> {
                 actions += Log("Taking focus back, ${reclaims.size + 1} of ${RadioMachine.MAX_RECLAIMS}")
                 s = s.copy(
@@ -350,8 +349,6 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
                     actions += RequestFocus
                 }
             }
-            // The music took the focus and stopped again, or a call paused it, before the 3 s ended.
-            s.carPlayPlayedSinceLoss && !sessions.otherPlaying -> yieldToCarPlay()
             // An app on the phone opened CarPlay's sound, and DiPlay's session says nothing about it.
             sessions.carPlayPresent && s.trackSinceLoss && !sessions.otherPlaying -> yieldToCarPlay(waitsForTrack = true)
             else -> finish(EndReason.OTHER_APP)
@@ -433,7 +430,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
     private fun sessionsChanged(sessions: SessionSnapshot) {
         // Once the session speaks, it also tells the end.
         watchingQuiet { s = s.copy(sessions = sessions, waitsForTrack = s.waitsForTrack && !sessions.carPlayPlaying) }
-        if (s.focus == Focus.CHECKING && sessions.carPlayPlaying) s = s.copy(carPlayPlayedSinceLoss = true)
+        if (s.focus == Focus.CHECKING && sessions.access && sessions.carPlayPlaying) return yieldToCarPlay()
         when (s.gate) {
             Gate.NONE -> Unit
             Gate.CARPLAY_MUSIC -> if (!sessions.access) finish(EndReason.CARPLAY_MUSIC)

@@ -105,23 +105,21 @@ A player that is gone therefore does not mean that the call is over.
 | Lost for a moment, also "may duck" | Mutes at once |
 | Gain | Unmutes, or connects again, but never before a call is over |
 | Lost for good, without notification access | Gives way |
-| Lost for good, with access | Mutes, and judges after 3 s |
+| Lost for good, with access | Mutes, and judges as soon as CarPlay plays, or after 3 s |
 
 ```text
  focus lost for good
         |
         v
- mute, wait 3 s, look at the sound
-        |
-        +-- CarPlay plays --------------------> yield
+ mute ------- CarPlay plays, now or
+        |     within the 3 s ----------------> yield at once
+        v
+ wait 3 s, look at the sound
         |
         +-- CarPlay just connected, nobody
         |   plays, fewer than 3 in 10 min ----> take focus back,
         |                                       after a call or
         |                                       another player
-        |
-        +-- CarPlay played since the loss,
-        |   no other app plays ---------------> yield
         |
         +-- CarPlay is there and a player of
         |   music was open, no other app -----> yield until

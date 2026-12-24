@@ -291,16 +291,27 @@ class FocusTest {
         assertTrue(radio.timers.isEmpty())
     }
 
-    @Test fun musicThatStopsBeforeTheCheckEndsIsStillWaitedFor() {
+    /** Seen in the car: a song that was paused after 1 s, and the radio still took the 3 s to judge. */
+    @Test fun carPlayMusicIsJudgedAtOnce() {
         radio.playing(access(carPlayPresent = true))
         radio.focus(FocusChange.LOSS)
+        radio.advance(600)
         radio.sessions(access(carPlayPlaying = true))
-        radio.advance(2_000)
-        radio.carPlayPauses()
-        radio.advance(1_000)
         assertEquals(Phase.YIELDED, radio.phase)
-        radio.advance(5_000)
+        assertFalse(Timer.LOSS_CHECK in radio.timers)
+        radio.advance(1_000)
+        radio.carPlayPauses()
+        radio.advance(499)
+        assertEquals(Phase.YIELDED, radio.phase)
+        radio.advance(1)
         assertEquals(Phase.CONNECTING, radio.phase)
+    }
+
+    @Test fun musicThatWasSeenJustBeforeTheLossIsJudgedAtOnceToo() {
+        radio.playing(access(carPlayPresent = true))
+        radio.sessions(access(carPlayPlaying = true))
+        radio.focus(FocusChange.LOSS)
+        assertEquals(Phase.YIELDED, radio.phase)
     }
 
     @Test fun aCallThatPausesTheMusicBeforeTheCheckEndsIsWaitedForToo() {

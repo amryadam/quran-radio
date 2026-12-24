@@ -436,7 +436,6 @@ data class RadioState(
     val afterCarPlay: Boolean,          // gave way to CarPlay music and has not come back yet
     val guidanceIgnored: Boolean,       // a guidance player that is open but taken as silent
     val lossAtMs: Long?,
-    val carPlayPlayedSinceLoss: Boolean, // DiPlay's session was playing at some time after the loss
     val trackSinceLoss: Boolean,        // another player of music was open at some time after the loss
     val waitsForTrack: Boolean,         // CarPlay sounds without saying so, until no such player is open
     val reclaimTimesMs: List<Long>,     // automatic reclaims in the last 10 minutes
@@ -776,9 +775,8 @@ A return after CarPlay music that had to wait for internet keeps the stricter ru
 | `LOSS` | No access | Mutes at once, then not wanted, `OTHER_APP`. |
 | `LOSS` | Access granted | Mutes at once, enters `CHECKING`, starts the 3 s check. |
 | `LOSS_CHECK` ends | All three: DiPlay's session appeared from 3 s before to 3 s after the loss, no session of any app is playing, fewer than 3 reclaims in the last 10 minutes | Requests focus again and goes on. If a call or Siri sounds, or the audio mode is not normal, it asks after that ends. |
-| `LOSS_CHECK` ends | DiPlay's session is playing | Yields, see [After CarPlay music](#after-carplay-music). |
-| `LOSS_CHECK` ends | DiPlay's session is there but has not played, another player of music was open since the loss, and no other app's session is playing | Yields until that player closes. An app on the phone opened CarPlay's sound. |
-| `LOSS_CHECK` ends | The first row does not apply, DiPlay's session played at some time since the loss, and no other app's session is playing | Yields too. The music took the focus and was paused again, by the driver or by a call. |
+| `LOSS` | DiPlay's session is playing, or begins to while the radio judges | Yields at once, without waiting for the 3 s, see [After CarPlay music](#after-carplay-music). |
+| `LOSS_CHECK` ends | DiPlay's session is there and does not play, another player of music was open since the loss, and no other app's session is playing | Yields until that player closes. An app on the phone opened CarPlay's sound. |
 | `LOSS_CHECK` ends | Any other case | Not wanted, `OTHER_APP`. |
 
 ### When a gain is missing
