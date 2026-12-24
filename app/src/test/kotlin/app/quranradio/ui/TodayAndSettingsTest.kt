@@ -3,17 +3,22 @@ package app.quranradio.ui
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import app.quranradio.prayer.PrayerMethod
 import app.quranradio.settings.AppLanguage
@@ -56,6 +61,16 @@ class TodayAndSettingsTest {
         compose.onNodeWithText("وصف 20").assertIsDisplayed()
         back().assertHeightIsAtLeast(76.dp).performClick()
         assertEquals(listOf("back"), done)
+    }
+
+    @Test fun aListThatArrivesLaterGoesToNowOnce() {
+        var model by mutableStateOf(fullToday.copy(rows = emptyList()))
+        show { TodayScreen(model, back = {}) }
+        model = fullToday
+        compose.onNodeWithText("Now").assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        model = fullToday.copy(rows = fullToday.rows.mapIndexed { index, row -> row.copy(isNow = index == 21) })
+        compose.onNodeWithText("برنامج 0").assertIsDisplayed()
     }
 
     private var values = SettingsValues()

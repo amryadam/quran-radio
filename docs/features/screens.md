@@ -40,6 +40,8 @@ Tests hold most of these rules: `PaletteTest`, `RedrawTest`, `DayAndNightTest`, 
 - A view model gives facts, and a plain function turns them into texts on the screen.
   The words need the language of the car, which a view model must not hold.
 - The state flows go on for 5 s after a page is hidden, so a short look elsewhere starts nothing again.
+- Today opens at the current programme.
+  When the list arrives later, it goes there once, and after that it stays where the driver left it.
 - A title or description on the main screen is cut between two words after 120 characters.
   That is a limit for a text beside a driving person.
 - "Adhan at Cairo's time, not yours" stands under a scheduled adhan when the car is not in Cairo's zone.
