@@ -85,6 +85,7 @@ A tap outside the button opens the app, except on "Play".
 ### Sizes
 
 The limits are constants of `WidgetPublisher`, in dp.
+Those of "On air" and of the prayer widget without a position are for the car's normal text size, and larger text raises them in the same proportion.
 
 | Widget | Below | What changes |
 | --- | --- | --- |
@@ -93,9 +94,16 @@ The limits are constants of `WidgetPublisher`, in dp.
 | On air | 170 high | Smaller letters |
 | On air | 195 high | No next programme |
 | On air | 130 high | No time of the programme |
-| Prayer times | 400 wide or 176 high | No five times, and the Hijri date without its year |
+| Prayer times without a position | 400 wide or 176 high | Smaller letters |
 
-A line also needs its full height, so it can go earlier.
+A line also needs its full width and height, so it can become smaller or go earlier:
+
+- The state, the word on the button and the title of the prayer widget step down until they fit.
+  Their last size is as large as 20 sp are at the normal text size, so these lines always stay.
+- The five times are shown only if every name and every time fits into a fifth of the width, and the title above them has at least 24 sp.
+- The title of the prayer widget has 32, 24 or 20 sp.
+  Without the five times it starts at 24 sp, and the Hijri date loses its year.
+- Text that would be cut is never sent.
 
 ### The alarm
 
