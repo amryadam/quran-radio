@@ -111,23 +111,34 @@ class YieldTest {
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    @Test fun aNavigationVoiceHoldsItBackUntilItIsIgnored() {
+    /**
+     * Android 9 counts a navigation stream as active music, also one that gives only silence.
+     * The voice is ignored after 30 s, but the radio stays on the safe side until the stream closes.
+     */
+    @Test fun anOpenNavigationStreamHoldsItBackUntilItCloses() {
         radio.yielded()
         radio.voice(guidance = true)
+        radio.musicActive = true
         radio.carPlayPauses()
-        radio.advance(29_999)
+        radio.advance(3_600_000)
         assertStillWaiting()
-        radio.advance(5_001)
+        assertTrue(radio.state.guidanceIgnored)
+        radio.voice()
+        radio.musicActive = false
+        radio.advance(5_000)
         assertEquals(Phase.CONNECTING, radio.phase)
     }
 
-    @Test fun aNavigationVoiceThatWasOpenBeforeYieldingIsIgnoredInTime() {
+    @Test fun aNavigationStreamThatWasOpenBeforeYieldingHoldsItBackToo() {
         radio.playing()
         radio.voice(guidance = true)
+        radio.musicActive = true
         radio.carPlayMusicStarts()
         radio.carPlayPauses()
-        radio.advance(27_000 + 5_000)
-        assertEquals(Phase.CONNECTING, radio.phase)
+        radio.advance(3_600_000)
+        assertStillWaiting()
+        radio.play()
+        assertEquals("a tap does not wait for it", Phase.CONNECTING, radio.phase)
     }
 
     @Test fun anotherAppHoldsItBack() {

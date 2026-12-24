@@ -215,8 +215,8 @@ Starting a timer replaces a running one, and each one checks that it still appli
 | `OTHER_SOUND_LIMIT` | 60 s | Longest wait of an automatic start |
 | `SOUND_CHECK` | 1 s | Next look during that wait |
 
-`GUIDANCE_LIMIT` goes on while the radio yields.
-Otherwise a navigation voice left open would hold it back for ever.
+`GUIDANCE_LIMIT` goes on while the radio yields, so that a navigation voice left open does not hold it back by itself.
+Its stream may still count as active music, see [Limits](#limits).
 
 ## Limits
 
@@ -226,6 +226,10 @@ Otherwise a navigation voice left open would hold it back for ever.
   Its own muted player would count.
 - After a navigation voice was open for 30 s it is ignored until it closes.
   Later prompts in the same open stream then sound over the radio.
+- Android 9 counts a navigation stream that stays open as active music, also when it gives only silent sound.
+  The voice itself is ignored after 30 s, but wherever the radio asks for active music it stays on the safe side.
+  The return after CarPlay music then waits until that stream closes or the driver taps Play.
+  The wait for a missing gain lasts until the stream closes, or until the driver taps Stop and then Play.
 - A player of another kind that some app never closes holds back every start and return by itself.
   A start with the car then gives way after 60 s, and one tap on Play helps.
   DiPlay's own silent tracks are music and navigation voices, so they do not do this while its navigation audio channel is 0.

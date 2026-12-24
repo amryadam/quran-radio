@@ -359,7 +359,7 @@ private class Turn(private var s: RadioState, private val nowMs: Long) {
             finish(EndReason.CARPLAY_MUSIC)
             return
         }
-        // GUIDANCE_LIMIT goes on: a navigation voice left open must not hold the radio back for ever.
+        // GUIDANCE_LIMIT goes on: a navigation voice left open must not hold the radio back by itself.
         Timer.entries.filter { it != Timer.GUIDANCE_LIMIT }.forEach(::cancel)
         actions += Disconnect
         actions += AbandonFocus
