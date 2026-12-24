@@ -30,6 +30,7 @@ import app.quranradio.schedule.ScheduleApi
 import app.quranradio.schedule.ScheduleRepository
 import app.quranradio.schedule.ScheduleSource
 import app.quranradio.schedule.StoredScheduleRepository
+import app.quranradio.settings.AppLanguage
 import app.quranradio.storage.savedValues
 import app.quranradio.text.RadioTexts
 import java.io.File
@@ -106,7 +107,7 @@ class AppGraph(
 
     private fun emit(event: RadioEvent) = controller.dispatch(event)
 
-    fun texts(): RadioTexts = RadioTexts.of(context)
+    fun texts(): RadioTexts = RadioTexts.of(context, AppLanguage.SAME_AS_CAR, clocks.zone())
 
     /** Waits until everything that was saved is in memory. Nothing may be decided or drawn before. */
     suspend fun load() = loading.join()
