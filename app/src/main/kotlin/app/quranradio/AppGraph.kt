@@ -44,7 +44,9 @@ import app.quranradio.text.RadioTexts
 import app.quranradio.usage.StoredUsageMeter
 import app.quranradio.usage.eachMinuteWhile
 import app.quranradio.usage.heartbeat
+import app.quranradio.widget.PrayerAlarm
 import app.quranradio.widget.WidgetPublisher
+import app.quranradio.widget.prayerModel
 import app.quranradio.widget.widgetModel
 import java.io.File
 import java.io.InputStream
@@ -151,7 +153,10 @@ class AppGraph(
     private val appearance get() = settings.values.value.appearance
     private val widgets = WidgetPublisher(
         context = context,
+        clocks = clocks,
+        alarm = PrayerAlarm(context),
         radio = { widgetModel(controller.state.value, details.read(), texts(), appearance) },
+        prayers = { prayerModel(details.read(), texts(), appearance) },
     )
 
     private fun emit(event: RadioEvent) = controller.dispatch(event)
@@ -203,6 +208,7 @@ class AppGraph(
         }
         scope.launch { keepSchedule() }
         scope.launch { keepWidgets() }
+        scope.launch { clockChanges.drop(1).collect { redrawWidgets() } } // the countdown starts from the clock
     }
 
     /**

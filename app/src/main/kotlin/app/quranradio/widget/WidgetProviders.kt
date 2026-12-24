@@ -15,6 +15,12 @@ class CompactWidget : RadioWidget()
 /** "On air", 4x2. */
 class WideWidget : RadioWidget()
 
+/** "Prayer times", 4x2. It has a life of its own: it is also right while the radio is stopped. */
+class PrayerWidget : RadioWidget() {
+    /** The last one was removed, and with it goes the alarm. */
+    override fun onDisabled(context: Context) = holdWhile(context.graph) { redrawWidgets().join() }
+}
+
 abstract class RadioWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = holdWhile(context.graph) {
         redrawWidgets().join()

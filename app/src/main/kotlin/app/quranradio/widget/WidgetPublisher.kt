@@ -9,32 +9,59 @@ import android.content.Intent
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import app.quranradio.Clocks
 import app.quranradio.R
 import app.quranradio.radio.RadioService
 import app.quranradio.ui.MainActivity
+import java.time.Duration
 
 /**
  * Draws the widgets. Play and Stop are two different actions, so an old widget never does the opposite.
  * No colour is set here: the layouts name them, and the home screen looks them up for day or night.
  */
-class WidgetPublisher(private val context: Context, private val radio: () -> WidgetModel) {
+class WidgetPublisher(
+    private val context: Context,
+    private val clocks: Clocks,
+    private val alarm: PrayerAlarm,
+    private val radio: () -> WidgetModel,
+    private val prayers: () -> PrayerModel,
+) {
     private val manager = AppWidgetManager.getInstance(context)
 
     private val size = TextSize(context.resources.displayMetrics)
 
     private var drawnRadio: WidgetModel? = null
+    private var drawnPrayers: PrayerModel? = null
 
     fun redrawIfChanged() {
-        if (radio() != drawnRadio) redraw()
+        if (radio() != drawnRadio) redrawRadio()
+        if (ids(PrayerWidget::class.java).isNotEmpty() && prayers() != drawnPrayers) redrawPrayers()
     }
 
     fun redraw() {
+        redrawRadio()
+        redrawPrayers()
+    }
+
+    private fun redrawRadio() {
         val compact = ids(CompactWidget::class.java)
         val wide = ids(WideWidget::class.java)
         if (compact.isEmpty() && wide.isEmpty()) return
         val model = radio().also { drawnRadio = it }
         compact.forEach { manager.updateAppWidget(it, framed(compact(model, widthOf(it), heightOf(it)))) }
         wide.forEach { manager.updateAppWidget(it, framed(wide(model, heightOf(it), widthOf(it)))) }
+    }
+
+    /** The prayer widget must be right while the radio is stopped, so an alarm redraws it at its next change. */
+    private fun redrawPrayers() {
+        val ids = ids(PrayerWidget::class.java)
+        val model = if (ids.isEmpty()) null else prayers()
+        drawnPrayers = model
+        alarm.plan(model?.changesAt)
+        if (model == null) return
+        ids.forEach { id ->
+            manager.updateAppWidget(id, framed(prayers(model, widthOf(id), heightOf(id))))
+        }
     }
 
     /** The home screen keeps the colours of a layout that it knows. A new child makes it look them up again. */
@@ -105,6 +132,43 @@ class WidgetPublisher(private val context: Context, private val radio: () -> Wid
         setOnClickPendingIntent(R.id.widget_root, openApp())
     }
 
+    /** The home screen counts the seconds itself, and only while the widget can be seen. */
+    internal fun prayers(model: PrayerModel, widthDp: Int, heightDp: Int): RemoteViews =
+        views(PRAYER, model.look).apply {
+            val low = widthDp in 1..<LARGE_FROM_WIDTH_DP || heightDp in 1..<FIVE_FROM_DP
+            val titleSize = if (!low) 32f else if (model.note != null) 20f else 24f
+            setLine(R.id.widget_prayer, model.title)
+            setTextSize(R.id.widget_prayer, titleSize)
+            setLine(R.id.widget_note, model.note)
+            setTextSize(R.id.widget_note, if (low) 20f else 24f)
+            setCountdown(model)
+            show(R.id.widget_five, model.names.isNotEmpty() && !low) // smaller letters cannot be read in a car
+            setHijri(model, low, widthDp, heightDp, titleSize)
+            CHIPS.forEachIndexed { index, (chip, name, time) ->
+                setInt(chip, "setBackgroundResource", if (index == model.marked) R.drawable.widget_chip else 0)
+                setTextViewText(name, model.names.getOrNull(index).orEmpty())
+                setTextViewText(time, model.times.getOrNull(index).orEmpty())
+            }
+            setOnClickPendingIntent(R.id.widget_root, openApp())
+        }
+
+    /** Beside the prayer, or on a line of its own. Without room for either the year goes first, and then the date. */
+    private fun RemoteViews.setHijri(model: PrayerModel, low: Boolean, widthDp: Int, heightDp: Int, titleSize: Float) {
+        val withoutYear = model.hijri?.substringBeforeLast(' ')
+        val beside = Room(widthDp, 36 + size.width(model.title, titleSize, medium = true), 0, 0)
+        val below = Room(widthDp, 24f, heightDp, 6)
+        below.take(model.title, titleSize, medium = true)
+        below.take(model.note, if (low) 20f else 24f, lines = 2)
+        if (model.nextAt != null) below.take(model.countdownFormat, 24f)
+        if (model.names.isNotEmpty() && !low) {
+            below.leave(10f + size.height(model.names.first(), 20f) + size.height(model.times.first(), 24f))
+        }
+        val large = if (low) null else beside.take(model.hijri, 24f)
+        val own = if (large != null || (low && model.note != null)) null else below.take(model.hijri.takeUnless { low } ?: withoutYear, 20f)
+        setLine(R.id.widget_hijri, large ?: if (low || own != null) null else beside.take(withoutYear, 24f))
+        setLine(R.id.widget_hijri_below, own)
+    }
+
     /** What is left of a widget while it is filled line by line. A size of 0 is one that the home screen did not say. */
     private inner class Room(widthDp: Int, besideDp: Float, heightDp: Int, aroundDp: Int) {
         private val width = if (widthDp == 0) Float.MAX_VALUE else widthDp - besideDp
@@ -124,6 +188,15 @@ class WidgetPublisher(private val context: Context, private val radio: () -> Wid
         fun leave(dp: Float) {
             height -= dp
         }
+    }
+
+    private fun RemoteViews.setCountdown(model: PrayerModel) {
+        val left = model.nextAt?.let { Duration.between(clocks.now(), it).toMillis() }
+        setViewVisibility(R.id.widget_countdown, if (left == null) View.GONE else View.VISIBLE)
+        setChronometerCountDown(R.id.widget_countdown, true)
+        setChronometer(
+            R.id.widget_countdown, clocks.elapsedMs() + (left ?: 0), model.countdownFormat, left != null,
+        )
     }
 
     private fun views(layouts: List<Int>, look: WidgetLook) =
@@ -163,6 +236,7 @@ class WidgetPublisher(private val context: Context, private val radio: () -> Wid
         const val LARGE_FROM_DP = 170
         const val NEXT_FROM_DP = 195
         const val LARGE_FROM_WIDTH_DP = 400
+        const val FIVE_FROM_DP = 176
 
         // In the order of Appearance, each left to right and then right to left.
         private val COMPACT = listOf(
@@ -174,6 +248,19 @@ class WidgetPublisher(private val context: Context, private val radio: () -> Wid
             R.layout.widget_wide_ltr, R.layout.widget_wide_rtl,
             R.layout.widget_wide_ltr_light, R.layout.widget_wide_rtl_light,
             R.layout.widget_wide_ltr_dark, R.layout.widget_wide_rtl_dark,
+        )
+        private val PRAYER = listOf(
+            R.layout.widget_prayer_ltr, R.layout.widget_prayer_rtl,
+            R.layout.widget_prayer_ltr_light, R.layout.widget_prayer_rtl_light,
+            R.layout.widget_prayer_ltr_dark, R.layout.widget_prayer_rtl_dark,
+        )
+
+        private val CHIPS = listOf(
+            Triple(R.id.widget_chip_1, R.id.widget_name_1, R.id.widget_time_1),
+            Triple(R.id.widget_chip_2, R.id.widget_name_2, R.id.widget_time_2),
+            Triple(R.id.widget_chip_3, R.id.widget_name_3, R.id.widget_time_3),
+            Triple(R.id.widget_chip_4, R.id.widget_name_4, R.id.widget_time_4),
+            Triple(R.id.widget_chip_5, R.id.widget_name_5, R.id.widget_time_5),
         )
     }
 }

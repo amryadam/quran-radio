@@ -75,7 +75,7 @@ class WidgetTest {
         appearance: Appearance = Appearance.SAME_AS_CAR,
     ) = widgetModel(state, details.read(), RadioTexts.of(context, language, clocks.clocks.zone()), appearance)
 
-    private fun publisher(model: WidgetModel) = WidgetPublisher(context) { model }
+    private fun publisher(model: WidgetModel) = WidgetPublisher(context, clocks.clocks, PrayerAlarm(context), { model }) { error("no prayer widget") }
 
     private fun wide(state: RadioState, heightDp: Int = 0, language: AppLanguage = AppLanguage.ENGLISH): View {
         val model = model(state, language)
@@ -199,7 +199,7 @@ class WidgetTest {
     @Test fun onlyChangesAreDrawn() {
         var model = model(playing)
         var reads = 0
-        val publisher = WidgetPublisher(context) { reads++; model }
+        val publisher = WidgetPublisher(context, clocks.clocks, PrayerAlarm(context), { reads++; model }) { error("no prayer widget") }
         val manager = AppWidgetManager.getInstance(context)
         val id = shadowOf(manager).createWidget(CompactWidget::class.java, R.layout.widget_compact_ltr)
         publisher.redrawIfChanged()

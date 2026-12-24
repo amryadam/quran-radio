@@ -5,10 +5,12 @@ import android.app.Application
 import android.view.View
 import android.view.View.MeasureSpec.makeMeasureSpec
 import android.view.ViewGroup
+import android.widget.Chronometer
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import app.quranradio.FakeClocks
+import app.quranradio.R
 import app.quranradio.details.DetailsReader
 import app.quranradio.details.FakeSchedule
 import app.quranradio.prayer.Position
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSettings
 
 /** Lays every widget out as the home screen does, in each size and language and with each text. */
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font sizes
@@ -40,11 +43,12 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [28], application = Application::class)
 class WidgetFitTest {
     private val context = testContext()
-    private val clocks = FakeClocks(now = "2026-12-24T12:30:00Z")
+    private val clocks = FakeClocks(now = "2026-12-24T12:30:00Z") // Maghrib is next, the longest name
+    private var position: Position? = Position(21.42, 39.83, Instant.EPOCH)
     private val reader = DetailsReader(
-        clocks.clocks, FakeSchedule(), { Position(21.42, 39.83, Instant.EPOCH) }, { PrayerMethod.AUTOMATIC }, LocalDate.parse("2026-12-24"),
+        clocks.clocks, FakeSchedule(), { position }, { PrayerMethod.AUTOMATIC }, LocalDate.parse("2026-12-24"),
     )
-    private val publisher = WidgetPublisher(context) { error("") }
+    private val publisher = WidgetPublisher(context, clocks.clocks, PrayerAlarm(context), { error("") }, { error("") })
     private val faults = mutableListOf<String>()
 
     private val playing = RadioState(wanted = true, online = true, focus = Focus.HELD, player = PlayerPhase.PLAYING)
@@ -80,6 +84,8 @@ class WidgetFitTest {
         val density = context.resources.displayMetrics.density
         val exactly = { dp: Int -> makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY) }
         val view = widget.apply(context, FrameLayout(context))
+        // The running clock puts "in" before the time with its first tick.
+        view.visible().filterIsInstance<Chronometer>().forEach { it.base = it.base }
         view.measure(exactly(width), exactly(height))
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         val shown = view.visible().filterIsInstance<TextView>()
@@ -135,6 +141,35 @@ class WidgetFitTest {
             )
             for (width in listOf(250, 300, 399, 400, 440, 600)) for (height in listOf(110, 129, 130, 169, 170, 193, 194, 195, 250)) {
                 check(publisher.wide(model, height, width), width, height, what)
+            }
+        }
+        assertNoFaults()
+    }
+
+    @Test fun thePrayerWidgetInAllTwelveMonths() {
+        listOf(false, true).forEach { twentyFour ->
+            ShadowSettings.set24HourTimeFormat(twentyFour)
+            languages.forEach { language ->
+                val texts = texts(language)
+                val model = prayerModel(reader.read(), texts, Appearance.SAME_AS_CAR)
+                texts.context.resources.getStringArray(R.array.hijri_months).forEach { month ->
+                    for (width in listOf(250, 399, 400, 440, 600)) for (height in listOf(110, 170, 175, 176, 193, 220, 260)) {
+                        check(publisher.prayers(model.copy(hijri = "15 $month 1448"), width, height), width, height, "$language $month")
+                    }
+                }
+            }
+        }
+        assertNoFaults()
+    }
+
+    @Test fun thePrayerWidgetWithoutAPosition() {
+        position = null
+        languages.forEach { language ->
+            val model = prayerModel(reader.read(), texts(language), Appearance.SAME_AS_CAR).copy(hijri = "15 Jumada al-Akhirah 1448")
+            for (width in listOf(250, 400, 440)) for (height in listOf(110, 170, 193)) {
+                val view = check(publisher.prayers(model, width, height), width, height, "$language")
+                val date = view.visible().filter { it.id == R.id.widget_hijri || it.id == R.id.widget_hijri_below }
+                if (height == 110) assertTrue(date.isEmpty())
             }
         }
         assertNoFaults()
