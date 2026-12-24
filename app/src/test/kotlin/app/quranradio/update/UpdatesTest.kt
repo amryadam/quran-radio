@@ -46,11 +46,13 @@ class UpdatesTest {
     private val values = MemoryValues()
 
     private var manifest: () -> String = { manifestText() }
+    private var useNetwork = false
     private var opened: ((URL) -> URLConnection)? = null
     private var apk: (File) -> Unit = { it.writeText("apk") }
     private val source = object : UpdateSource {
         override fun manifest(open: (URL) -> URLConnection): String {
             calls += "check"
+            if (useNetwork) open(URL("https://example.org/"))
             return manifest.invoke()
         }
         override fun apk(
@@ -186,6 +188,58 @@ class UpdatesTest {
         answer.countDown()
         onMain { check.join() }
         assertEquals(UpdateState(problem = UpdateProblem.NO_ANSWER), updates.state.value)
+    }
+
+    /** The first check hangs in a Wi-Fi without internet while the next one gets it. */
+    @Test fun aWifiThatCameDuringAFailingCheckIsCheckedOnce() {
+        val updates = updates(io = Dispatchers.IO)
+        val answer = CountDownLatch(1)
+        val asked = CopyOnWriteArrayList<String>()
+        val check = slowCheck(updates, answer) { throw IOException() }
+        repeat(3) { wifi ->
+            assertNull(updates.checkByItself { asked += "$wifi"; throw IOException() })
+        }
+        useNetwork = true
+        answer.countDown()
+        onMain { check.join() }
+        assertEquals("only the newest, once, and also after its failure not again", listOf("2"), asked)
+        assertEquals(UpdateState(), updates.state.value)
+    }
+
+    @Test fun aWifiThatCameDuringTheDriversFailingCheckBringsTheResult() {
+        val updates = updates(io = Dispatchers.IO)
+        val answer = CountDownLatch(1)
+        var first = true
+        manifest = {
+            if (first) {
+                first = false
+                answer.await()
+                throw IOException()
+            }
+            manifestText()
+        }
+        updates.checkNow()
+        assertNull(updates.checkByItself(URL::openConnection))
+        answer.countDown()
+        eventually { updates.state.value.step == UpdateStep.AVAILABLE }
+        assertEquals(listOf("check", "check"), calls)
+    }
+
+    @Test fun afterAGoodCheckNothingIsOwed() {
+        val updates = updates(io = Dispatchers.IO)
+        val answer = CountDownLatch(1)
+        val check = slowCheck(updates, answer)
+        assertNull(updates.checkByItself(URL::openConnection))
+        answer.countDown()
+        onMain { check.join() }
+        manifest = { throw IOException() }
+        updates.checkNow()
+        eventually { updates.state.value.problem == UpdateProblem.NO_ANSWER }
+        repeat(20) {
+            Thread.sleep(5)
+            onMain { }
+        }
+        assertEquals(listOf("check", "check"), calls)
     }
 
     @Test fun aTapOnDownloadOrInstallEndsAQuietCheck() {

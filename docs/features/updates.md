@@ -14,6 +14,9 @@ How a release is made is in [release.md](../release.md).
 - Android always asks the driver before an installation.
   The app does not try a silent one.
 - A failed check by itself says nothing and is not repeated by a timer.
+- An automatic check that comes while another check runs is not lost.
+  The newest one is kept, and it runs once if the running check fails.
+  It stays on its own Wi-Fi, and each request runs at most once, so this cannot go round in circles.
 - Only an answer to the current installation counts.
   Android numbers every installation, and it answers for an abandoned one too, often when the next one already runs.
 - The job runs once and never sets itself again.

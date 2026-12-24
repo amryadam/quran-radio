@@ -73,6 +73,7 @@ class Updates(
     private var work: Job? = null
     private var quietCheck: Job? = null // the work, while it is a check that the driver does not see
     private var beforeCheck: UpdateState? = null // what was shown before the check that the driver sees
+    private var owed: ((URL) -> URLConnection)? = null // the newest check by itself that came while another one ran
 
     /** Android's number of the running installation. It is saved, because this process may end before the answer. */
     private var session: Int? = null
@@ -107,14 +108,28 @@ class Updates(
     /**
      * For a new Wi-Fi, for the job, and when the app opens. Nothing happens within 15 minutes after a good check,
      * so a Wi-Fi that comes and goes does not ask again. The driver hears nothing of a failure.
+     * While another check runs, this one waits, and it runs only if that one fails.
      */
     fun checkByItself(open: (URL) -> URLConnection): Job? {
         if (checkedSinceBoot() && elapsedMs() - checkedMs!! < QUIET_MS) return null
-        if (work?.isActive == true) return null
+        if (work?.isActive == true) {
+            owed = open
+            return null
+        }
         return start { check(open) }.also { quietCheck = it }
     }
 
+    /** Each request runs at most once, so failures alone can never keep this going. */
     private suspend fun check(open: (URL) -> URLConnection) {
+        var next: ((URL) -> URLConnection)? = open
+        while (next != null) {
+            owed = null
+            next = if (checkOnce(next)) null else owed
+            if (next != null) quietCheck = currentCoroutineContext().job
+        }
+    }
+
+    private suspend fun checkOnce(open: (URL) -> URLConnection): Boolean {
         val found = ask(open)
         val shown = beforeCheck
         beforeCheck = null
@@ -123,6 +138,7 @@ class Updates(
         } else if (found != null && current.value.step <= UpdateStep.AVAILABLE) {
             current.value = found // an update that the driver already downloaded stays as it is
         }
+        return found != null
     }
 
     /** The driver's own check, on any connection. One that already runs unseen becomes the driver's. */
