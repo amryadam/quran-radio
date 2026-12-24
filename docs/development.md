@@ -1,18 +1,37 @@
 # Development
 
-Local toolchain setup, the sequential `feature -> dev -> main` workflow, guardrail layers, and the limits of enforcement on GitHub Free private repositories.
+How to set up and build the app, the sequential `feature -> dev -> main` workflow, the guardrails, and what GitHub does not check.
 
 ## Prerequisites
 
-Verify these tools are installed before working in `quran-radio`:
+These tools must be installed:
 
 | Tool | Minimum version / requirement | Purpose |
 | --- | --- | --- |
+| JDK | 21 | Gradle, the app and its tests |
+| Android SDK | Platform 37.1 and build tools 37.0.0 | Compiling, lint, and the release |
 | `git` | 2.38 or newer | Worktrees and `--path-format=absolute --git-common-dir` |
-| `gh` | Authenticated with `repo` and `workflow` scopes | Pull requests, labels, releases, and workflow runs |
-| `python3` | 3.10 or newer | `scripts/comment-standards-check.py` and release notes |
+| `gh` | Authenticated with `repo` and `workflow` scopes | Pull requests, labels, `tools/publish.sh`, and workflow runs |
+| `python3` | 3.10 or newer | `scripts/comment-standards-check.py` and `tools/update_json.py` |
 | `jq` | Current stable | `scripts/guard`, `scripts/after-the-fact`, `scripts/github-settings.sh` |
 | `shellcheck` | Current stable | Local and CI linting of shell scripts and hooks |
+
+Set `JAVA_HOME` to the JDK, and `ANDROID_HOME` to the folder of the Android SDK.
+The hook before a push to `dev` needs both too.
+Android Studio, or the `sdkmanager` of the "Android SDK Command-line Tools", installs the two packages of the SDK.
+If one is missing and the licences of the SDK are accepted, Gradle loads it by itself.
+
+## Build
+
+| Command | Result |
+| --- | --- |
+| `bash scripts/lint.sh` | Compiles the app and its unit tests, as GitHub does |
+| `./gradlew :app:assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk`, which never looks for updates |
+| `./gradlew :app:assembleRelease` | The small release APK, signed only on the computer with the signing key |
+| `scripts/verify` | All checks before a push to `dev` |
+
+A debug APK cannot replace an installed release, because its key is another one.
+The tests are described in [testing.md](testing.md), and a release in [release.md](release.md).
 
 ## First-clone setup
 
@@ -44,10 +63,10 @@ For AI agent sessions, `.claude/settings.json` registers two hooks automatically
 ```text
 worktree (feature/fix/chore/docs)
   --[--no-ff merge or PR]--> dev
-    --[merge-commit PR]--> main --[owner v* tag]--> release.yml
+    --[merge-commit PR]--> main --[owner v* tag]--> release
 
 hotfix/* (from newest v* tag, or main if none)
-  --[merge-commit PR]--> main --[owner v* tag on hotfix tip]
+  --[merge-commit PR]--> main --[owner v* tag]--> release
                            |
                            +--[--no-ff back-merge]--> dev
 ```
@@ -92,7 +111,7 @@ git push origin dev
 ```
 
 Never fast-forward a work branch into `dev`, never squash-merge, and never rebase-merge.
-If `scripts/verify` exists and is executable, `.githooks/pre-push` runs it automatically before allowing `git push origin dev`.
+`.githooks/pre-push` runs `scripts/verify` before it allows `git push origin dev`, and [testing.md](testing.md#the-check-before-a-push) says what that does.
 
 ### 3. Clean up the worktree and branch
 
@@ -115,6 +134,7 @@ gh pr merge <number> --merge
 ```
 
 Agents promote `dev -> main` only when explicitly asked by the user.
+Promote only what should be released, because every release is built from the tip of `main`.
 Never pass `-d` or `--delete-branch` to `gh pr merge`: doing so on a `dev -> main` pull request deletes `dev`.
 Merged work-branch PRs (`feature/*`, `fix/*`, `chore/*`, `docs/*`, `hotfix/*`) are cleaned up automatically by `.github/workflows/cleanup-merged-branch.yml` without deleting `dev` or `main`.
 
@@ -131,7 +151,8 @@ git worktree add ../quran-radio-hotfix-<slug> -b hotfix/<issue>-<slug> <newest-s
 
 2. Never merge or cherry-pick `dev` into a `hotfix/*` branch; `scripts/flow-check` and `.githooks/pre-merge-commit` reject it.
 3. Push `hotfix/<issue>-<slug>`, open a pull request into `main`, wait for `checks`, and merge with `gh pr merge <number> --merge`.
-4. The repository owner tags the hotfix branch's last commit (never `main`, which may contain unreleased work) as described in [docs/release.md](release.md).
+4. Release the tip of `main` as described in [release.md](release.md#a-hotfix-release).
+   The hotfix branch itself is never tagged.
 5. Back-merge `origin/main` into `dev` with `--no-ff` from the main checkout so `dev` receives the fix:
 
 ```bash
@@ -169,17 +190,23 @@ It is a visible audit record, not access control.
 | --- | --- | --- |
 | Agent guard | `.claude/settings.json`, `scripts/guard` | Blocks `push-main`, `direct-commit`, `merge-main`, `no-ff`, `squash-merge`, `pr-merge`, `pr-delete-branch`, `force-push`, `delete-main-dev`, `version-tag`, `no-verify`, `hooks-path`, and mutating `gh-api-write` calls on this repo |
 | Local git hooks | `.githooks/*` | Blocks direct commits on `main`/`dev`, merges into `main`, `dev` merges into `hotfix/*`, non-merge pushes to `dev`, rewrites, and `flow-check` failures; warns when a work branch starts from `main` behind `dev` |
-| PR and branch gate | `.github/workflows/flow.yml`, `scripts/flow-check` | Checks branch names, PR targets, `dev` merge commits, `hotfix/*` base, absence of `dev` in `hotfix/*`, non-empty alarm files, comment standards, `shellcheck`, and compile/lint |
+| PR and branch gate | `.github/workflows/flow.yml`, `scripts/flow-check` | Checks branch names, PR targets, `dev` merge commits, `hotfix/*` base, absence of `dev` in `hotfix/*`, non-empty alarm files, comment standards, `shellcheck`, and that the app and its tests compile |
 | Repo settings | `scripts/github-settings.sh` | Sets `default_branch=main`, `allow_merge_commit=true`, `allow_squash_merge=false`, `allow_rebase_merge=false`, `delete_branch_on_merge=false` |
 | Safe branch cleanup | `.github/workflows/cleanup-merged-branch.yml` | Deletes merged work branches (`feature/*`, `fix/*`, `chore/*`, `docs/*`, `hotfix/*`) only if unchanged and unused as a base; never touches `dev` or `main` |
-| Rulesets (when plan allows) | Applied by repo configuration | Protects `main`, `dev`, and `v*` tags on GitHub |
+| Check before `dev` | `scripts/verify` | Runs the search for private things, all unit tests, the picture check and Android lint |
+| Rulesets | Settings of the repository on GitHub | `main` changes only by a pull request with green `checks`, `main` and `dev` are never deleted or rewritten, and a `v*` tag never moves or disappears |
 | Post-push alarm | `.github/workflows/after-the-fact.yml`, `scripts/after-the-fact` | Opens or updates a `priority:p0` issue if any commit reaches `main` outside a checked PR from `dev` or `hotfix/*` |
 
-## Limits on GitHub Free private repositories
+## What GitHub does not check
 
-- **No server-side push or tag rejection without Rulesets:** on a private GitHub Free repository where GitHub Rulesets are unavailable, GitHub itself cannot block a direct push to `main` or `dev`, a force-push, a direct merge, or creating/deleting a `v*` tag.
-  Local `.githooks/*`, `scripts/guard`, `flow.yml`, and `after-the-fact.yml` catch mistakes, not a determined push bypassing local hooks.
-- **Alarm blind spot on workflow deletion:** GitHub executes the workflow file present in the pushed commit itself.
-  A direct push to `main` that deletes or blanks `.github/workflows/after-the-fact.yml` triggers no alarm at the instant of that push; the first run after `after-the-fact.yml` is restored walks back to the removal commit and reports the missing range.
-- **Zero tests in CI:** `flow.yml` runs static checks and compilation only (never unit or integration tests).
-  Running tests remains a local discipline unless the repository provides an executable `scripts/verify`, which `.githooks/pre-push` executes on pushes to `dev`.
+- **Tests:** GitHub only compiles the tests.
+  The tests, the pictures and Android lint run on a computer, with `scripts/verify`.
+- **Private things:** GitHub does not run `tools/check-public.sh`, and everything that is pushed is public at once.
+- **Skipped hooks:** GitHub cannot see that a person pushed without the local hooks.
+- **Rules that are not switched on:** without the rulesets, GitHub refuses no direct push, force-push or moved tag.
+  They are available for public repositories, but somebody must create them after the repository exists.
+- **New tags:** the rulesets keep a `v*` tag from moving, but not a person with write access from making a wrong one.
+- **A removed alarm:** GitHub runs the workflow file of the pushed commit itself.
+  A direct push to `main` that deletes `.github/workflows/after-the-fact.yml` raises no alarm at that moment.
+  The first run after the file is back finds the missing range.
+- **Releases:** no workflow builds, signs or publishes the app, as described in [release.md](release.md#what-github-does-not-check).
