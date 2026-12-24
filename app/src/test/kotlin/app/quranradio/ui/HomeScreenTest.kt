@@ -42,13 +42,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private const val CAR = "w1200dp-h480dp-land"          // 1280x480 without the car's bar
-private const val LOW = "w880dp-h360dp-land"           // 960x360 without the car's bar
-private const val LARGE = "w1840dp-h720dp-land"        // 1920x720 without the car's bar
+private const val DRAWN = "w1200dp-h480dp-land"        // the size that the pages are drawn for
+private const val LOW = "w880dp-h360dp-land"           // the least height without scrolling
+private const val LARGE = "w1840dp-h720dp-land"        // larger than drawn, without the scale
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font sizes
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = Application::class, qualifiers = CAR)
+@Config(sdk = [28], application = Application::class, qualifiers = DRAWN)
 class HomeScreenTest {
     @get:Rule val compose = createComposeRule()
     private val done = mutableListOf<String>()
@@ -89,7 +89,7 @@ class HomeScreenTest {
         dial().isInside()
     }
 
-    @Test fun everythingFitsInTheCar() {
+    @Test fun everythingFitsAsDrawn() {
         allFits(always + fullHome.programmeDescription!!)
         val bounds = compose.onNodeWithTag("picture").isInside().getUnclippedBoundsInRoot()
         assertEquals(320f, (bounds.right - bounds.left).value, 1f)
