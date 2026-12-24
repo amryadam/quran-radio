@@ -9,8 +9,12 @@ import android.content.pm.PackageManager.PERMISSION_DENIED
 import android.net.ConnectivityManager
 import android.provider.Settings
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -117,6 +121,23 @@ class MainActivityTest {
             assertNull(refuse(scenario, mayAskAgain = false, hasPage = false))
             onMain { assertTrue("no page for the settings" in context.graph.log.read()) }
             compose.onNodeWithText("Show prayer times").assertIsDisplayed()
+            scenario.onActivity { it.finish() }
+        }
+    }
+
+    /** The car's window is 1760 x 656 dp, and the pages are drawn for 480 dp in height. */
+    @Test @Config(qualifiers = "w1760dp-h656dp-land-mdpi") fun everyPageFillsTheWindowOfTheCar() {
+        fun height(button: SemanticsMatcher) = compose.onNode(button).fetchSemanticsNode().size.height
+        val back = hasClickAction() and hasContentDescription("Back")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertEquals(104, height(hasClickAction() and hasText("Today")))
+            compose.onNodeWithText("Today").performClick()
+            assertEquals(104, height(back))
+            compose.onNode(back).performClick()
+            compose.onNodeWithText("Settings").performClick()
+            assertEquals(104, height(back))
+            compose.onNodeWithText("About").performClick()
+            assertEquals(104, height(back))
             scenario.onActivity { it.finish() }
         }
     }

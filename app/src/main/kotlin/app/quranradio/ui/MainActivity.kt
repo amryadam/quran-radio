@@ -17,10 +17,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -93,11 +88,7 @@ class MainActivity : ComponentActivity() {
             window.setBackgroundDrawable(ColorDrawable(palette.ground.toArgb()))
             onDispose {}
         }
-        RadioTheme(texts, palette) {
-            Surface(Modifier.fillMaxSize(), color = palette.ground) {
-                Box(Modifier.safeDrawingPadding()) { Pages() }
-            }
-        }
+        PageFrame(texts, palette) { Pages() }
     }
 
     /** Nothing moves on the screen while somebody drives, so one page simply takes the place of the other. */

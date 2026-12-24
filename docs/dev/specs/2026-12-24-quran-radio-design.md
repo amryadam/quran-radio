@@ -1393,8 +1393,12 @@ The user reports that the car changes between light and dark by itself, also in 
 
 - One main screen, plus the programme list, the settings and "About".
 - Written in Compose, for 1920x720 landscape first, with the car's system bar on the left.
-- The screen density is unknown.
-  The main screen must fit without scrolling from 360 dp in height.
+- The car reports `w1760dp h656dp 160dpi`: the app's window is 1760 x 656 dp without the system bars, at density 1.
+- The pages are drawn for 1200 x 480 dp, and are scaled to the window by the smaller of height / 480 and width / 1200.
+  The scale is never below 1 and never above 2.
+  In the car it is 1.37, so the page measures 1288 x 480 dp.
+- The sizes in this document are the drawn ones, before the scale.
+- The main screen must fit without scrolling from 360 dp in height.
 - **Assumption:** in a window narrower than 600 dp everything stacks and scrolls.
 - Every target is at least 76 dp high and wide.
   Two targets are 23 dp apart, and the rows of the settings 16 dp, see [Exceptions](#exceptions-with-their-reasons).
@@ -2322,7 +2326,7 @@ None of these was done for this spec.
 | 9 | The relay really delivers sound | The official stream is the only source. |
 | 10 | The schedule loads over the car's connection | No programme details, or only the saved ones. |
 | 11 | The three widgets show and resize in the home screen app, the countdown runs with the radio stopped, and the prayer widget is right after midnight | Adjust the layouts or sizes. |
-| 12 | Screen density, text size and touch size | Adjust the layout. |
+| 12 | Text size and touch size on the real screen. Its size and density are known: 1760 x 656 dp at 160 dpi | Adjust the layout. |
 | 13 | GPS position and Hijri date work on this firmware | That detail is hidden. |
 | 14 | A long drive, watching for the freeze | Read the event log, look for missing minutes, then switch off "Start with the car" and compare. |
 | 15 | The app and the widgets follow the car between day and night. Through a tunnel once with the app open and once with the widgets, sound on | The driver chooses "Light" or "Dark". |
@@ -2389,7 +2393,7 @@ None of these was done for this spec.
 - Whether the schedule answers over the car's connection, and how long it will stay available in this form.
 - Whether the car boots or sleeps between drives, and how long its computer stays on after the car is switched off.
 - Whether a ringtone arrives as a navigation voice, whether Android hears the car's own FM radio, and whether CarPlay sends silent sound all the time.
-- The home screen's cell sizes and the screen's density.
+- The home screen's cell sizes.
 - Whether the car's day and night reach apps as `uiMode`, and whether its home screen then draws the widgets again.
 - Whether the car lets an app install another one, and whether it runs background jobs.
 - How much memory and processor time the app uses in the car.

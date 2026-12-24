@@ -48,6 +48,23 @@ Tests hold most of these rules: `PaletteTest`, `RedrawTest`, `DayAndNightTest`, 
   That is a limit for a text beside a driving person.
 - "Adhan at Cairo's time, not yours" stands under a scheduled adhan when the car is not in Cairo's zone.
 
+## Size of the screen
+
+`PageFrame` stands around every page, in the app and in the tests of the pages.
+It keeps the page clear of the car's bars and scales everything in it.
+
+- The pages are drawn for a window of 1200 x 480 dp.
+- The scale is the smaller of height / 480 and width / 1200, never below 1 and never above 2.
+- Every size in dp and sp in this document is a drawn one, before the scale.
+- The car's own text size stays as it is, on top of the scale.
+
+| Window without the bars | Scale | The page measures |
+| --- | --- | --- |
+| The car, 1760 x 656 dp at 160 dpi | 1.37 | 1288 x 480 dp |
+| 1200 x 480 dp | 1 | 1200 x 480 dp |
+| 1280 x 800 dp | 1.07 | 1200 x 750 dp |
+| A phone, 400 x 800 dp | 1 | 400 x 800 dp |
+
 ## Home
 
 `HomeSizes` decides what there is room for.
