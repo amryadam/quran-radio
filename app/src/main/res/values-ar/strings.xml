@@ -46,7 +46,8 @@
     <string name="no_programme">لا يوجد برنامج مدرج في هذا الوقت</string>
     <string name="adhan_cairo">الأذان حسب توقيت القاهرة، وليس توقيتك</string>
     <string name="next_prayer">الصلاة التالية</string>
-    <string name="time_until">بعد %1$s</string>
+    <string name="iqama">الإقامة</string>
+    <string name="iqama_of">إقامة %1$s</string>
     <string name="show_prayer_times">عرض مواقيت الصلاة</string>
     <string name="prayer_times">مواقيت الصلاة</string>
     <string name="open_for_prayer_times">افتح التطبيق لعرض مواقيت الصلاة</string>
@@ -135,27 +136,10 @@
         <item quantity="many">%1$s دقيقة</item>
         <item quantity="other">%1$s دقيقة</item>
     </plurals>
-    <!-- After "بعد" the word for two has another ending. -->
-    <plurals name="minutes_after">
-        <item quantity="zero">%1$s دقيقة</item>
-        <item quantity="one">دقيقة</item>
-        <item quantity="two">دقيقتين</item>
-        <item quantity="few">%1$s دقائق</item>
-        <item quantity="many">%1$s دقيقة</item>
-        <item quantity="other">%1$s دقيقة</item>
-    </plurals>
     <plurals name="hours">
         <item quantity="zero">%1$s ساعة</item>
         <item quantity="one">ساعة</item>
         <item quantity="two">ساعتان</item>
-        <item quantity="few">%1$s ساعات</item>
-        <item quantity="many">%1$s ساعة</item>
-        <item quantity="other">%1$s ساعة</item>
-    </plurals>
-    <plurals name="hours_after">
-        <item quantity="zero">%1$s ساعة</item>
-        <item quantity="one">ساعة</item>
-        <item quantity="two">ساعتين</item>
         <item quantity="few">%1$s ساعات</item>
         <item quantity="many">%1$s ساعة</item>
         <item quantity="other">%1$s ساعة</item>

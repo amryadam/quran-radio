@@ -41,13 +41,17 @@ data class Details(
     val scheduleStatus: ScheduleStatus,
     val prayers: PrayerDay?,           // holds the next prayer, unless that is the next day's Fajr
     val nextPrayer: NextPrayer?,
+    val iqama: Iqama?,                 // awaited now, because its adhan is over
     val prayerMethod: PrayerMethod,    // never AUTOMATIC
 ) {
-    /** The next prayer or local midnight, whichever is first. Always later than now. */
+    /** The prayer to show, with the moment to count down to: its iqama, or the adhan of the next one. */
+    val shownPrayer: NextPrayer? get() = iqama?.let { NextPrayer(it.adhan.prayer, it.at) } ?: nextPrayer
+
+    /** The awaited iqama, the next prayer or local midnight, whichever is first. Always later than now. */
     val nextPrayerChange: Instant
         get() {
             val midnight = now.atZone(zone).toLocalDate().plusDays(1).atTime(LocalTime.MIDNIGHT).atZone(zone).toInstant()
-            return listOfNotNull(nextPrayer?.at, midnight).filter { it > now }.minOrNull() ?: now.plus(LOOK_AGAIN)
+            return listOfNotNull(iqama?.at, nextPrayer?.at, midnight).filter { it > now }.minOrNull() ?: now.plus(LOOK_AGAIN)
         }
 }
 
@@ -79,7 +83,7 @@ class DetailsReader(
         val zone = clocks.zone()
         val date = now.atZone(zone).toLocalDate()
         val clockSet = date >= buildDay
-        val (prayers, nextPrayer) = if (clockSet) prayers(date, now, zone) else null to null
+        val prayers = if (clockSet) prayers(date, now, zone) else null
         return Details(
             now = now,
             zone = zone,
@@ -90,8 +94,9 @@ class DetailsReader(
             ),
             list = schedule.today.value?.takeIf { clockSet && it.listDate == CairoTime.listDate(now) },
             scheduleStatus = schedule.status.value,
-            prayers = prayers,
-            nextPrayer = nextPrayer,
+            prayers = prayers?.day,
+            nextPrayer = prayers?.next,
+            iqama = prayers?.iqama,
             prayerMethod = method().resolve(zone),
         )
     }
@@ -113,19 +118,25 @@ class DetailsReader(
         }
     }
 
+    private class Prayers(val day: PrayerDay, val next: NextPrayer?, val iqama: Iqama?)
+
     /**
-     * The next prayer and the day to show with it. The car's zone can be far from the place, and Isha can come
+     * The next prayer and the day to show with it, and the iqama that is awaited. The car's zone can be far from the place, and Isha can come
      * after midnight, so the next prayer is looked for on the days around the car's date.
      */
-    private fun prayers(date: LocalDate, now: Instant, zone: ZoneId): Pair<PrayerDay?, NextPrayer?> {
-        val today = prayerDay(date, zone) ?: return null to null
+    private fun prayers(date: LocalDate, now: Instant, zone: ZoneId): Prayers? {
+        val today = prayerDay(date, zone) ?: return null
         val days = listOfNotNull(
             prayerDay(date.minusDays(1), zone), today, prayerDay(date.plusDays(1), zone), prayerDay(date.plusDays(2), zone),
         )
         val next = days.flatMap { it.five }.filter { it.at > now }.minByOrNull { it.at }
         val its = days.firstOrNull { next in it.five } ?: today
         // After Isha the day stays until midnight, although the next prayer is tomorrow's Fajr.
-        return (if (next?.prayer == Prayer.FAJR && its.date > date) today else its) to next
+        val shown = if (next?.prayer == Prayer.FAJR && its.date > date) today else its
+        val called = days.flatMap { day -> day.five.map { it to day.date } }
+            .filter { (adhan) -> adhan.at <= now }.maxByOrNull { (adhan) -> adhan.at }
+        val iqama = called?.let { (adhan, day) -> iqama(adhan, day, method().resolve(zone)) }?.takeIf { it.at > now }
+        return Prayers(shown, next, iqama)
     }
 
     private fun prayerDay(date: LocalDate, zone: ZoneId): PrayerDay? {

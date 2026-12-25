@@ -46,7 +46,8 @@
     <string name="no_programme">No programme listed for this time</string>
     <string name="adhan_cairo">Adhan at Cairo\'s time, not yours</string>
     <string name="next_prayer">Next prayer</string>
-    <string name="time_until">in %1$s</string>
+    <string name="iqama">Iqama</string>
+    <string name="iqama_of">%1$s iqama</string>
     <string name="show_prayer_times">Show prayer times</string>
     <string name="prayer_times">Prayer times</string>
     <string name="open_for_prayer_times">Open the app to show prayer times</string>
@@ -131,15 +132,7 @@
         <item quantity="one">%1$s min</item>
         <item quantity="other">%1$s min</item>
     </plurals>
-    <plurals name="minutes_after">
-        <item quantity="one">%1$s min</item>
-        <item quantity="other">%1$s min</item>
-    </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$s h</item>
-        <item quantity="other">%1$s h</item>
-    </plurals>
-    <plurals name="hours_after">
         <item quantity="one">%1$s h</item>
         <item quantity="other">%1$s h</item>
     </plurals>

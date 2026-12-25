@@ -76,9 +76,24 @@ class HomeModelTest {
         assertEquals("a started minute counts", "17 min left", model().programmeLeft)
         val prayer = reader.read().nextPrayer!!.at
         clocks.now = prayer.minusSeconds(31 * 60).toString()
-        assertEquals("in 31 min", model().nextPrayerIn)
+        assertEquals("31 min left", model().prayerLeft)
         clocks.now = prayer.minusSeconds(102 * 60).toString()
-        assertEquals("in 1 h 42 min", model().nextPrayerIn)
+        assertEquals("1 h 42 min left", model().prayerLeft)
+    }
+
+    @Test fun afterTheAdhanItCountsToTheIqamaAndThenToTheNextPrayer() {
+        fun shown(at: Instant): List<String?> {
+            clocks.now = at.toString()
+            return model().let { listOf(it.prayerTitle, it.prayer!!.label, it.prayerLeft) }
+        }
+        val asr = reader.read().prayers!!.asr
+        val asrIqama = asr.plusSeconds(20 * 60)
+        assertEquals(listOf("Next prayer", "Asr", "1 min left"), shown(asr.minusSeconds(1)))
+        assertEquals(listOf("Iqama", "Asr", "20 min left"), shown(asr))
+        val texts = RadioTexts.of(testContext(), AppLanguage.ENGLISH, clocks.clocks.zone())
+        assertEquals("the time of the iqama", texts.time(asrIqama), model().prayer!!.value)
+        assertEquals(listOf("Iqama", "Asr", "1 min left"), shown(asrIqama.minusSeconds(1)))
+        assertEquals(listOf("Next prayer", "Maghrib"), shown(asrIqama).take(2))
     }
 
     @Test fun thePictureBelongsToTheProgrammeOfNow() {

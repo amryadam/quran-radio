@@ -88,7 +88,7 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
         same("start of the last line", side, text(R.string.next).start)
         same("start of the header", side + 36, bounds(hasText(fullHome.state)).start) // after the dot
         same("end of the header", side, button(R.string.settings).end)
-        same("end of the prayer", side, bounds(hasText(fullHome.nextPrayer!!.value)).end)
+        same("end of the prayer", side, bounds(hasText(fullHome.prayer!!.value)).end)
         same("end of the last line", side, bounds(hasText(fullHome.sourceNote!!)).end)
     }
 

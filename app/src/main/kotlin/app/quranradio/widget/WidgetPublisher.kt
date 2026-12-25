@@ -163,7 +163,7 @@ class WidgetPublisher(
     }
 
     /**
-     * The next prayer comes first, then the five times if all of them fit, and then the date.
+     * The next prayer or its iqama comes first, then the five times if all of them fit, and then the date.
      * The home screen counts the seconds itself, and only while the widget can be seen.
      */
     internal fun prayers(model: PrayerModel, widthDp: Int, heightDp: Int): RemoteViews =
@@ -171,7 +171,7 @@ class WidgetPublisher(
             /** What is left under these lines, or null when they do not fit. */
             fun under(title: Float, note: Float, fiveDp: Float = 0f) = Room(widthDp, 24f, heightDp, 6).takeIf {
                 it.has(model.title, title, medium = true) && it.has(model.note, note, lines = 2) &&
-                    it.has(model.countdownFormat.takeIf { model.nextAt != null }, 24f) && it.leave(fiveDp)
+                    it.has(model.countdownFormat.takeIf { model.countdownTo != null }, 24f) && it.leave(fiveDp)
             }
 
             val fiveDp = heightOfFive(model, widthDp)
@@ -190,7 +190,7 @@ class WidgetPublisher(
 
             setLine(R.id.widget_prayer, Line(model.title, title))
             setLine(R.id.widget_note, model.note.takeIf { room != null } at note(title))
-            setCountdown(model.nextAt.takeIf { room != null }, model.countdownFormat)
+            setCountdown(model.countdownTo.takeIf { room != null }, model.countdownFormat)
             show(R.id.widget_five, titleOverFive != null) // smaller letters cannot be read in a car
             setHijri(model, low, widthDp, title, room)
             CHIPS.forEachIndexed { index, (chip, name, time) ->

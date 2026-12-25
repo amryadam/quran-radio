@@ -127,24 +127,21 @@ class RadioTextsTest {
         assertEquals("1 غ.ب", arabic.data(1_000_000_000))
     }
 
-    /** Minutes, then how much is left and how long until, in both languages. */
     @Test fun minutesAndHoursHaveTheirOwnWords() = listOf(
-        Triple(1L, "1 min", "دقيقة" to "دقيقة"),
-        Triple(2L, "2 min", "دقيقتان" to "دقيقتين"),
-        Triple(3L, "3 min", "3 دقائق" to "3 دقائق"),
-        Triple(17L, "17 min", "17 دقيقة" to "17 دقيقة"),
-        Triple(60L, "1 h", "ساعة" to "ساعة"),
-        Triple(102L, "1 h 42 min", "ساعة و42 دقيقة" to "ساعة و42 دقيقة"),
-        Triple(122L, "2 h 2 min", "ساعتان ودقيقتان" to "ساعتين ودقيقتين"),
-        Triple(185L, "3 h 5 min", "3 ساعات و5 دقائق" to "3 ساعات و5 دقائق"),
-        Triple(671L, "11 h 11 min", "11 ساعة و11 دقيقة" to "11 ساعة و11 دقيقة"),
+        Triple(1L, "1 min", "دقيقة"),
+        Triple(2L, "2 min", "دقيقتان"),
+        Triple(3L, "3 min", "3 دقائق"),
+        Triple(17L, "17 min", "17 دقيقة"),
+        Triple(60L, "1 h", "ساعة"),
+        Triple(102L, "1 h 42 min", "ساعة و42 دقيقة"),
+        Triple(122L, "2 h 2 min", "ساعتان ودقيقتان"),
+        Triple(185L, "3 h 5 min", "3 ساعات و5 دقائق"),
+        Triple(671L, "11 h 11 min", "11 ساعة و11 دقيقة"),
     ).forEach { (minutes, inEnglish, inArabic) ->
         val now = Instant.EPOCH
         val then = now.plusSeconds(minutes * 60)
         assertEquals("$inEnglish left", english.timeLeft(now, then))
-        assertEquals("in $inEnglish", english.timeUntil(now, then))
-        assertEquals("باقي ${inArabic.first}", arabic.timeLeft(now, then))
-        assertEquals("بعد ${inArabic.second}", arabic.timeUntil(now, then))
+        assertEquals("باقي $inArabic", arabic.timeLeft(now, then))
     }
 
     @Test fun startedMinutesCountAsWhole() {

@@ -50,8 +50,8 @@ class ScreenshotTest(private val language: AppLanguage, private val night: Boole
     private val home by lazy {
         if (!arabic) fullHome else fullHome.copy(
             state = "مباشر", stateLine = "البث الرسمي · 42 دقيقة · نحو 111 م.ب", programmeLeft = "باقي 17 دقيقة",
-            date = "الخميس 24 ديسمبر", hijri = "15 رجب 1448", nextPrayer = Labelled("العصر", "14:51"),
-            nextPrayerIn = "بعد 31 دقيقة", sourceNote = "من جدول برامج الإذاعة",
+            date = "الخميس 24 ديسمبر", hijri = "15 رجب 1448", prayer = Labelled("العصر", "14:51"),
+            prayerTitle = "الصلاة التالية", prayerLeft = "باقي 31 دقيقة", sourceNote = "من جدول برامج الإذاعة",
             dial = fullHome.dial!!.copy(prayer = DialMark(51, "العصر")),
         )
     }
@@ -99,8 +99,8 @@ class ScreenshotTest(private val language: AppLanguage, private val night: Boole
         HomeScreen(
             home.copy(
                 programmeTitle = null, programmeNote = texts[R.string.schedule_not_available],
-                pictureUrl = null, next = null, sourceNote = null, prayerPanel = PrayerPanel.ASK, nextPrayer = null,
-                nextPrayerIn = null, dial = home.dial!!.copy(blocks = emptyList(), prayer = null),
+                pictureUrl = null, next = null, sourceNote = null, prayerPanel = PrayerPanel.ASK, prayer = null,
+                prayerLeft = null, dial = home.dial!!.copy(blocks = emptyList(), prayer = null),
             ),
             actions,
         )

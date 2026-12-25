@@ -80,7 +80,7 @@ class HomeScreenTest {
     private val always = listOf(
         "Live", "Official stream · 42 min · about 111 MB", "Today", "Settings", "Stop", "Scheduled now",
         "حديث المساء", "\u206614:09 – 14:36\u2069", "17 min left", "Thu 24 December", "15 Rajab 1448", "Asr",
-        "14:51", "Next prayer", "in 31 min", "From the broadcaster's schedule", "Next", "14:37", "جولة في كتاب",
+        "14:51", "Next prayer", "31 min left", "From the broadcaster's schedule", "Next", "14:37", "جولة في كتاب",
     )
 
     private fun allFits(texts: List<String>) {
@@ -108,7 +108,7 @@ class HomeScreenTest {
         show { HomeScreen(longHome.copy(offersStayStopped = true, offersPlay = true), actions, picture) }
         button("Play").isInside().assertHeightIsAtLeast(96.dp).assertWidthIsAtLeast(96.dp)
         button("Stay stopped").isInside().assertHeightIsAtLeast(76.dp)
-        listOf(longHome.state, longHome.programmeTitle!!, longHome.sourceNote!!, "1 h 17 min left", "10:51 PM", "in 10 h 42 min", "Next prayer")
+        listOf(longHome.state, longHome.programmeTitle!!, longHome.sourceNote!!, "1 h 17 min left", "10:51 PM", "10 h 42 min left", "Next prayer")
             .forEach { compose.onNodeWithText(it).isInside() }
         dial().isInside()
         if (low) compose.onNodeWithText(longHome.hijri!!).isInside()
@@ -122,7 +122,7 @@ class HomeScreenTest {
         RuntimeEnvironment.setFontScale(1.6f)
         show { HomeScreen(fullHome, actions) }
         button("Stop").performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithText("in 31 min").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("31 min left").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("From the broadcaster's schedule").performScrollTo().assertIsDisplayed()
         assertEquals(listOf("stop"), done)
     }
@@ -132,6 +132,12 @@ class HomeScreenTest {
         button("Play").assertHeightIsAtLeast(96.dp).performClick()
         listOf("Stay stopped", "Today", "Settings").forEach { button(it).assertHeightIsAtLeast(76.dp).performClick() }
         assertEquals(listOf("play", "stop", "today", "settings"), done)
+    }
+
+    @Test fun afterTheAdhanThePanelSaysIqama() {
+        show { HomeScreen(fullHome.copy(prayerTitle = "Iqama", prayer = Labelled("Asr", "15:11")), actions, picture) }
+        listOf("Iqama", "Asr", "15:11").forEach { compose.onNodeWithText(it).isInside() }
+        compose.onNodeWithText("Next prayer").assertDoesNotExist()
     }
 
     @Test fun stopStops() {
@@ -147,7 +153,7 @@ class HomeScreenTest {
 
     @Test @Config(qualifiers = LOW) fun withoutAPositionOneButtonAsksForIt() {
         val panel = fullHome.copy(
-            prayerPanel = PrayerPanel.ASK, nextPrayer = null, nextPrayerIn = null,
+            prayerPanel = PrayerPanel.ASK, prayer = null, prayerLeft = null,
         )
         show { HomeScreen(panel, actions) }
         button("Show prayer times").isInside().performClick()
