@@ -32,7 +32,7 @@ Tests hold most of these rules: `AlignmentTest`, `PaletteTest`, `RedrawTest`, `D
 
 | Page | Shows |
 | --- | --- |
-| Home | State, large button, picture, programme, next prayer, dates, dial |
+| Home | State, large button, picture, programme, next prayer or iqama, dates, dial |
 | Today | The six times of the day, and the programme list with the current one marked |
 | Settings | Three switches, four choices that open in place, and the way to About |
 | About | Version and update, event log, sources and licences, the note on the Hijri date |

@@ -47,6 +47,26 @@ They share one document because the prayer widget is the reason for the only ala
   Only after the last prayer of the car's day do its times stay until midnight, with none of them marked.
 - Where the sun does not rise or set on a day, there are no times.
 
+### The iqama
+
+After an adhan the app counts down to the iqama, and then to the next prayer.
+
+| Prayer | Minutes from the adhan to the iqama | In Ramadan |
+| --- | --- | --- |
+| Fajr | 25 | 15 |
+| Dhuhr | 20, and none on Friday | The same |
+| Asr | 20 | The same |
+| Maghrib | 10 | The same |
+| Isha | 20 | 15 |
+
+- These are the minutes that the Ministry of Islamic Affairs of Saudi Arabia tells its mosques.
+  A mosque can still differ.
+- So there is an iqama only with the method Umm al-Qura.
+  Elsewhere each mosque decides, and a wrong time is worse than none.
+- On Friday the sermon follows the adhan of Dhuhr, so the app goes on to Asr at once.
+- While the iqama is awaited, the main screen and the prayer widget show its time in the place of the next prayer.
+  The list of the day and the dial go on to show the adhan times only.
+
 ## Position
 
 - The last known GPS position is read when the radio starts and when the app opens.
@@ -114,7 +134,7 @@ A saved position without the mark "approximate" counts as one from the GPS.
 | --- | --- | --- | --- |
 | Play | `CompactWidget` | 2x1 | State and name. The whole widget is the button |
 | On air | `WideWidget` | 4x2 | State, programme, its time, the next one, and a button |
-| Prayer times | `PrayerWidget` | 4x2 | Next prayer with a countdown, Hijri date, the five times |
+| Prayer times | `PrayerWidget` | 4x2 | Next prayer or iqama with a countdown, Hijri date, the five times |
 
 A tap outside the button opens the app, except on "Play".
 
@@ -167,7 +187,7 @@ A line also needs its full width and height, so it can become smaller or go earl
 
 The prayer widget must be right while the app does not run.
 
-- `PrayerAlarm` sets one alarm at the next prayer or at local midnight, whichever comes first.
+- `PrayerAlarm` sets one alarm at the awaited iqama, the next prayer or local midnight, whichever comes first.
   That moment is never in the past.
   It is exact, unless a newer Android refuses that.
   Drawing the widget then sets the next one.
