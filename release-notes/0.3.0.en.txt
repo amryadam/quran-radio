@@ -1,0 +1,3 @@
+After each adhan the app counts down to the iqama, and then to the next prayer.
+The minutes are those of the Saudi Ministry of Islamic Affairs, also for Ramadan. A mosque can differ.
+It is shown on the main screen and in the prayer widget, with the method Umm al-Qura.
