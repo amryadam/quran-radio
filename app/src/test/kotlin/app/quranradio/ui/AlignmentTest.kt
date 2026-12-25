@@ -53,7 +53,7 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
 
     private fun showHome() = show {
         HomeScreen(
-            fullHome.copy(offersPlay = stay, offersStayStopped = stay), HomeActions({}, {}, {}, {}, {}), picture,
+            fullHome.copy(offersPlay = stay, offersStayStopped = stay, prayerTitle = texts[R.string.next_prayer]), HomeActions({}, {}, {}, {}, {}), picture,
         )
     }
 
@@ -118,7 +118,10 @@ class AlignmentTest(private val language: AppLanguage, private val fontScale: Fl
     @Test fun theLongestTextsStayInTheirPlaceInTheCar() {
         assumeTrue(fontScale == 1f)
         show {
-            HomeScreen(longHome.copy(offersPlay = stay, offersStayStopped = stay), HomeActions({}, {}, {}, {}, {}), picture)
+            HomeScreen(
+                longHome.copy(offersPlay = stay, offersStayStopped = stay, prayerTitle = texts[R.string.next_prayer]),
+                HomeActions({}, {}, {}, {}, {}), picture,
+            )
         }
         val dial = dial().top
         listOf(longHome.programmeLeft!!, longHome.hijri!!).forEach {
