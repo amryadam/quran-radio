@@ -1334,7 +1334,18 @@ Check values for 2026:
 | Asr | Standard (`Madhab.SHAFI`). **Assumption**: Hanafi Asr is later and is not offered. |
 | Shown | The next prayer on the main screen. All six times above the programme list. The five prayers in the widget. The method is in the settings |
 | Next prayer | The next of the five prayers. Sunrise is not one. After Isha it is tomorrow's Fajr. |
+| Iqama | After an adhan the main screen and the widget count down to the iqama first, only with Umm al-Qura. See the table below |
 | No position | No times, and a button "Show prayer times". Cairo is never used as a silent replacement. |
+
+The minutes until the iqama are those of the Saudi Ministry of Islamic Affairs, added at the user's wish after version 0.2.0:
+
+| Prayer | Minutes from the adhan to the iqama | In Ramadan |
+| --- | --- | --- |
+| Fajr | 25 | 15 |
+| Dhuhr | 20, and none on Friday | The same |
+| Asr | 20 | The same |
+| Maghrib | 10 | The same |
+| Isha | 20 | 15 |
 
 The library works in UTC.
 The app turns the results into the car's local time.
@@ -1458,7 +1469,7 @@ The user reports that the car changes between light and dark by itself, also in 
 | s |     Official stream · 42 min · about 111 MB                                         |
 | y |  +----------+  +-----------------+  Scheduled now                 Next prayer       |
 | s |  |          |  |                 |  [Programme title, Arabic]     Asr       14:51   |
-| t |  |   STOP   |  |    [picture]    |  14:09 – 14:36   17 min left   in 31 min         |
+| t |  |   STOP   |  |    [picture]    |  14:09 – 14:36   17 min left   31 min left       |
 | e |  |          |  |                 |  [Description, Arabic]         Thu 24 December   |
 | m |  +----------+  +-----------------+                                15 Rajab 1448     |
 |   |           |                                                                         |
@@ -1653,7 +1664,7 @@ It must be right while the radio is stopped and the app does not run, so it has 
 | Topic | Rule |
 |---|---|
 | Countdown | Android's `Chronometer` counts in the home screen, only while it can be seen. The app does not run for it. The home screen writes its digits in the car's language |
-| Next change | One exact alarm at the next prayer or at local midnight, whichever is first. Each one sets the next |
+| Next change | One exact alarm at the awaited iqama, the next prayer or local midnight, whichever is first. Each one sets the next |
 | Kind of alarm | `AlarmManager.RTC`, which does not wake a sleeping car. It then comes when the car wakes |
 | Life of the alarm | Only while such a widget is placed. The last one takes it along |
 | New clock or time zone | The widget is drawn again. Its receiver is switched off while no such widget is placed |
@@ -1769,7 +1780,8 @@ Small widgets say these states in fewer words:
 | No programme listed for this time | لا يوجد برنامج مدرج في هذا الوقت |
 | Adhan at Cairo's time, not yours | الأذان حسب توقيت القاهرة، وليس توقيتك |
 | Next prayer | الصلاة التالية |
-| in %1$s | بعد %1$s |
+| Iqama | الإقامة |
+| %1$s iqama | إقامة %1$s |
 | Show prayer times | عرض مواقيت الصلاة |
 | Prayer times | مواقيت الصلاة |
 | Open the app to show prayer times | افتح التطبيق لعرض مواقيت الصلاة |
@@ -1832,7 +1844,6 @@ Counted things:
 | English | Arabic |
 |---|---|
 | 1 min, 2 min, 3 min, 11 min | دقيقة، دقيقتان، 3 دقائق، 11 دقيقة |
-| in 2 min | بعد دقيقتين |
 
 ### Texts of an update
 

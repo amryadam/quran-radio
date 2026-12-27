@@ -91,11 +91,24 @@ class PrayerWidgetTest {
         val left = next.at.toEpochMilli() - Instant.parse(clocks.now).toEpochMilli()
         assertTrue(view.countdown().isCountDown)
         assertEquals(clocks.elapsed + left, view.countdown().base)
-        assertEquals("in %1\$s", view.countdown().format)
+        assertEquals("%1\$s left", view.countdown().format)
+    }
+
+    @Test fun afterTheAdhanItCountsToTheIqama() {
+        val asr = reader.read().prayers!!.asr
+        clocks.now = asr.toString()
+        val view = draw()
+        val time = RadioTexts.of(context, AppLanguage.ENGLISH, clocks.clocks.zone()).time(asr.plusSeconds(20 * 60))
+        assertEquals("Asr iqama  $time", view.line(R.id.widget_prayer))
+        assertEquals(clocks.elapsed + 20 * 60_000, view.countdown().base)
+        assertEquals("still Asr", 2, model().marked)
+        place()
+        publisher.redraw()
+        assertEquals(asr.plusSeconds(20 * 60), plannedAt())
     }
 
     @Test fun afterIshaNoneOfTheFiveIsMarkedBecauseTheNextOneIsTomorrows() {
-        clocks.now = reader.read().prayers!!.isha.toString()
+        clocks.now = reader.read().prayers!!.isha.plusSeconds(20 * 60).toString()
         assertTrue(model().title.startsWith("Fajr  "))
         assertEquals(-1, model().marked)
     }
@@ -175,7 +188,7 @@ class PrayerWidgetTest {
         publisher.redraw()
         val day = reader.read().prayers!!
         assertEquals(day.asr, plannedAt())
-        clocks.now = day.isha.toString()
+        clocks.now = day.isha.plusSeconds(20 * 60).toString()
         publisher.redraw()
         assertEquals("midnight in Riyadh", Instant.parse("2026-12-24T21:00:00Z"), plannedAt())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, receiverState())

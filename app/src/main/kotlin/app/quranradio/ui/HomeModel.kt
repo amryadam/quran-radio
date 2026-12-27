@@ -43,8 +43,9 @@ data class HomeModel(
     val date: String?,
     val hijri: String?,
     val prayerPanel: PrayerPanel,
-    val nextPrayer: Labelled?,
-    val nextPrayerIn: String?,
+    val prayerTitle: String,           // whether the adhan or the iqama is next
+    val prayer: Labelled?,             // its name and time
+    val prayerLeft: String?,
     val dial: Dial?,                   // null while the car's clock is not set
     val dialDescription: String,       // the dial for someone who cannot see it
 )
@@ -80,8 +81,9 @@ fun homeModel(facts: HomeState, texts: RadioTexts): HomeModel {
             search.asked && search.allowed -> PrayerPanel.NOT_AVAILABLE
             else -> PrayerPanel.ASK
         },
-        nextPrayer = details.nextPrayer?.let { Labelled(texts.prayer(it.prayer), texts.time(it.at)) },
-        nextPrayerIn = details.nextPrayer?.let { texts.timeUntil(details.now, it.at) },
+        prayerTitle = texts[if (details.iqama == null) R.string.next_prayer else R.string.iqama],
+        prayer = details.shownPrayer?.let { Labelled(texts.prayer(it.prayer), texts.time(it.at)) },
+        prayerLeft = details.shownPrayer?.let { texts.timeLeft(details.now, it.at) },
         dial = dial,
         dialDescription = listOfNotNull(
             now?.let { "${texts[R.string.scheduled_now]}: ${it.title}, ${texts.range(it)}" } ?: note,

@@ -13,6 +13,7 @@ import app.quranradio.FakeClocks
 import app.quranradio.R
 import app.quranradio.details.DetailsReader
 import app.quranradio.details.FakeSchedule
+import app.quranradio.details.five
 import app.quranradio.prayer.Position
 import app.quranradio.prayer.PrayerMethod
 import app.quranradio.radio.EndReason
@@ -170,6 +171,22 @@ class WidgetFitTest {
                 texts.context.resources.getStringArray(R.array.hijri_months).forEach { month ->
                     for (width in listOf(250, 399, 400, 440, 600)) for (height in listOf(110, 122, 130, 150, 170, 175, 176, 193, 220, 260)) {
                         check(publisher.prayers(model.copy(hijri = "15 $month 1448"), width, height), width, height, "$size $language $month")
+                    }
+                }
+            }
+        }
+        assertNoFaults()
+    }
+
+    @Test fun thePrayerWidgetFromTheAdhanToTheIqama() {
+        val adhans = reader.read().prayers!!.five
+        inEachTextSize { size ->
+            languages.forEach { language ->
+                adhans.forEach { adhan ->
+                    clocks.now = adhan.at.toString()
+                    val model = prayerModel(reader.read(), texts(language), Appearance.SAME_AS_CAR)
+                    for (width in listOf(250, 399, 400, 440, 600)) for (height in listOf(110, 130, 170, 193, 260)) {
+                        check(publisher.prayers(model, width, height), width, height, "$size $language ${adhan.prayer}")
                     }
                 }
             }

@@ -5,6 +5,7 @@ import app.quranradio.FakeClocks
 import app.quranradio.prayer.Position
 import app.quranradio.prayer.PrayerMethod
 import app.quranradio.schedule.NowAndNext
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -42,6 +43,52 @@ class DetailsReaderTest {
         assertEquals(Prayer.ISHA, nextAt(day.maghrib))
         assertEquals(Prayer.FAJR, nextAt(day.isha))
         assertEquals(LocalDate.parse("2026-12-25"), reader.read().nextPrayer!!.at.atZone(clocks.clocks.zone()).toLocalDate())
+    }
+
+    private fun readAt(moment: Instant): Details {
+        clocks.now = moment.toString()
+        return reader.read()
+    }
+
+    /** The minutes from each adhan to its iqama on the day of the clock, 0 where the app says nothing. */
+    private fun iqamaMinutes(day: String): List<Long> = readAt(Instant.parse("${day}T09:00:00Z")).prayers!!.five.map { adhan ->
+        val iqama = readAt(adhan.at).iqama ?: return@map 0
+        assertEquals(adhan, iqama.adhan)
+        Duration.between(adhan.at, iqama.at).toMinutes()
+    }
+
+    @Test fun fromTheAdhanToTheIqamaItWaitsForTheIqama() {
+        val asr = reader.read().prayers!!.five[2]
+        val iqama = Iqama(asr, asr.at.plusSeconds(20 * 60))
+        assertNull(readAt(asr.at.minusSeconds(1)).iqama)
+        assertEquals(iqama, readAt(asr.at).iqama)
+        assertEquals("the widget is drawn again then", iqama.at, reader.read().nextPrayerChange)
+        assertEquals("the prayer after it stays known", Prayer.MAGHRIB, reader.read().nextPrayer!!.prayer)
+        assertEquals(iqama, readAt(iqama.at.minusSeconds(1)).iqama)
+        assertNull(readAt(iqama.at).iqama)
+    }
+
+    @Test fun theMinutesAreThoseOfTheSaudiMosques() {
+        assertEquals("Thursday", listOf(25L, 20, 20, 10, 20), iqamaMinutes("2026-12-24"))
+        assertEquals("Friday, when the sermon comes first", listOf(25L, 0, 20, 10, 20), iqamaMinutes("2026-12-25"))
+        assertEquals("in Ramadan", listOf(15L, 20, 20, 10, 15), iqamaMinutes("2027-02-10"))
+    }
+
+    @Test fun elsewhereEachMosqueDecidesSoNothingIsSaid() {
+        clocks.zone = "Africa/Cairo"
+        assertEquals(listOf(0L, 0, 0, 0, 0), iqamaMinutes("2026-12-24"))
+        clocks.zone = "Europe/Madrid"
+        assertEquals(listOf(0L, 0, 0, 0, 0), iqamaMinutes("2026-12-24"))
+    }
+
+    @Test fun theIqamaOfIshaCanBeAfterMidnight() {
+        position = Position(43.37, -8.40, Instant.EPOCH) // A Coruña
+        clocks.zone = "Europe/Madrid"
+        val saudi = DetailsReader(
+            clocks.clocks, schedule, { position }, { PrayerMethod.UMM_AL_QURA }, LocalDate.parse("2026-06-01"),
+        )
+        clocks.now = "2026-06-21T22:01:00Z" // 00:01 on the next day
+        assertEquals(Prayer.ISHA, saudi.read().iqama!!.adhan.prayer)
     }
 
     @Test fun ishaAfterMidnightIsStillTheNextPrayer() {
@@ -101,6 +148,7 @@ class DetailsReaderTest {
         position = null
         assertNull(reader.read().prayers)
         assertNull(reader.read().nextPrayer)
+        assertNull(reader.read().iqama)
     }
 
     @Test fun aPlaceWithoutSunsetHasNoTimesAndDoesNotCrash() {
@@ -130,7 +178,7 @@ class DetailsReaderTest {
     @Test fun thePrayerWidgetChangesAtTheNextPrayerOrAtMidnight() {
         val day = reader.read()
         assertEquals(day.nextPrayer!!.at, day.nextPrayerChange)
-        clocks.now = day.prayers!!.isha.toString()
+        clocks.now = day.prayers!!.isha.plusSeconds(20 * 60).toString()
         assertEquals("midnight", Instant.parse("2026-12-24T21:00:00Z"), reader.read().nextPrayerChange)
     }
 

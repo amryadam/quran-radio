@@ -147,10 +147,6 @@ class RadioTexts private constructor(
     /** "17 min left". Minutes are rounded up, so it never says 0 while something is still on. */
     fun timeLeft(from: Instant, to: Instant) = format(R.string.time_left, duration(minutes(from, to)))
 
-    /** "in 1 h 42 min" */
-    fun timeUntil(from: Instant, to: Instant) =
-        format(R.string.time_until, duration(minutes(from, to), R.plurals.minutes_after, R.plurals.hours_after))
-
     /** The name of the city can be in another script, so it is kept apart from the words around it. */
     fun lastPosition(position: Position): String {
         val at = "${shortDate(position.at.atZone(zone).toLocalDate())} ${time(position.at)}"
@@ -166,11 +162,10 @@ class RadioTexts private constructor(
     private fun minutes(from: Instant, to: Instant) =
         ((Duration.between(from, to).seconds + 59) / 60).coerceAtLeast(1)
 
-    /** Arabic has its own word forms after "in", so there are two sets of them. */
-    private fun duration(all: Long, minutes: Int = R.plurals.minutes, hours: Int = R.plurals.hours): String {
+    private fun duration(all: Long): String {
         fun count(id: Int, number: Long) = context.resources.getQuantityString(id, number.toInt(), "$number")
-        val inHours = count(hours, all / 60)
-        val inMinutes = count(minutes, all % 60)
+        val inHours = count(R.plurals.hours, all / 60)
+        val inMinutes = count(R.plurals.minutes, all % 60)
         return when {
             all < 60 -> inMinutes
             all % 60 == 0L -> inHours

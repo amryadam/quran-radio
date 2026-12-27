@@ -400,7 +400,7 @@ Where the code here differs from the files of the repository, the files count.
 ### Changes after the first drive
 
 The user tried version 0.1.0 in the car and asked for these changes.
-They belong to version 0.2.0, and the spec already says the new rules.
+All but the last belong to version 0.2.0, and the spec already says the new rules.
 
 | What the user saw or asked | Cause | Change |
 |---|---|---|
@@ -410,6 +410,7 @@ They belong to version 0.2.0, and the spec already says the new rules.
 | No prayer times, because the car has no GPS | Only the GPS was asked | `PlaceSearch` also asks for the approximate place of the internet address, and takes it if it is right to 100 km |
 | Playing took 11 to 13 % of one processor core, measured in the car | Steady volume, and a player that woke up 100 times a second | `Decibels` from tables, and no track for data beside the sound |
 | The screen should open when the car starts | The first decision was a start in the background | `BootStart` also opens the main screen |
+| After the adhan, how long until the iqama, and then how long until the next prayer | The app knew only the adhan | `iqama()` with the minutes of the Saudi ministry, and `Details.shownPrayer`. It comes after version 0.2.0 |
 
 ## Phase 1: project and decision core
 

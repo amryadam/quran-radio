@@ -215,9 +215,9 @@ private fun Prayers(model: HomeModel, actions: HomeActions, sizes: HomeSizes, mo
     val texts = LocalTexts.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(sizes.textGap.dp)) {
         if (model.prayerPanel != PrayerPanel.HIDDEN) {
-            Words(texts[R.string.next_prayer], 24f, HomeSizes.LINE, colour = colours.secondText)
+            Words(model.prayerTitle, 24f, HomeSizes.LINE, colour = colours.secondText)
         }
-        model.nextPrayer?.let {
+        model.prayer?.let {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Words(
                     it.label, 32f, HomeSizes.TITLE_LINE, Modifier.weight(1f).alignByBaseline(),
@@ -226,7 +226,7 @@ private fun Prayers(model: HomeModel, actions: HomeActions, sizes: HomeSizes, mo
                 Words(it.value, 32f, HomeSizes.TITLE_LINE, Modifier.alignByBaseline(), weight = FontWeight.Medium)
             }
         }
-        model.nextPrayerIn?.let { Words(it, 24f, HomeSizes.LINE, colour = colours.time, shrink = true) }
+        model.prayerLeft?.let { Words(it, 24f, HomeSizes.LINE, colour = colours.time, shrink = true) }
         when (model.prayerPanel) {
             PrayerPanel.SEARCHING -> Words(texts[R.string.finding_position], 24f, HomeSizes.LINE, maxLines = 2)
             PrayerPanel.NOT_AVAILABLE -> Words(texts[R.string.position_not_available], 24f, HomeSizes.LINE)

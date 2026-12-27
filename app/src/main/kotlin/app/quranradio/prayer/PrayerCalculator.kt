@@ -31,6 +31,8 @@ data class PrayerDay(
     val asr: Instant, val maghrib: Instant, val isha: Instant,
 )
 
+internal val LocalDate.inRamadan: Boolean get() = HijrahDate.from(this).get(ChronoField.MONTH_OF_YEAR) == 9
+
 /** Calculates prayer times on the device. */
 class PrayerCalculator {
     /** @throws IllegalStateException where the sun does not rise or set on this day */
@@ -46,8 +48,7 @@ class PrayerCalculator {
             DateComponents(date.year, date.monthValue, date.dayOfMonth),
             parameters,
         )
-        val ramadan = HijrahDate.from(date).get(ChronoField.MONTH_OF_YEAR) == 9
-        val laterIsha = if (used == PrayerMethod.UMM_AL_QURA && ramadan) Duration.ofMinutes(30) else Duration.ZERO
+        val laterIsha = if (used == PrayerMethod.UMM_AL_QURA && date.inRamadan) Duration.ofMinutes(30) else Duration.ZERO
         return PrayerDay(
             date = date,
             fajr = times.fajr.toJava(),
